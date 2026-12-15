@@ -12,8 +12,9 @@ import csv
 from pathlib import Path
 
 from . import evidence, receptors
+from .paths import resource_dir
 
-DATA_DIR = Path(__file__).resolve().parents[1] / "data"
+DATA_DIR = resource_dir("data")
 ALIASES_CSV = DATA_DIR / "aliases.csv"
 
 FIELDS = ("id", "gene", "evidence_cell_type", "matched_hpa_cell_type",
