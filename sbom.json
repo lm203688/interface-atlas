@@ -2,48 +2,6 @@
   "bomFormat": "CycloneDX",
   "components": [
     {
-      "bom-ref": "pkg:pypi/pandas@>=2.0",
-      "name": "pandas",
-      "properties": [
-        {
-          "name": "interface-atlas:usage",
-          "value": "受体表达面板：CSV 读取"
-        },
-        {
-          "name": "interface-atlas:main-verdict-chain",
-          "value": "false"
-        },
-        {
-          "name": "interface-atlas:license-verification",
-          "value": "pending-upstream-check"
-        }
-      ],
-      "purl": "pkg:pypi/pandas@>=2.0",
-      "scope": "required",
-      "type": "library"
-    },
-    {
-      "bom-ref": "pkg:pypi/matplotlib@>=3.7",
-      "name": "matplotlib",
-      "properties": [
-        {
-          "name": "interface-atlas:usage",
-          "value": "受体热图生成（可选绘图）"
-        },
-        {
-          "name": "interface-atlas:main-verdict-chain",
-          "value": "false"
-        },
-        {
-          "name": "interface-atlas:license-verification",
-          "value": "pending-upstream-check"
-        }
-      ],
-      "purl": "pkg:pypi/matplotlib@>=3.7",
-      "scope": "required",
-      "type": "library"
-    },
-    {
       "bom-ref": "pkg:pypi/numpy@>=1.24",
       "name": "numpy",
       "properties": [
@@ -62,6 +20,132 @@
       ],
       "purl": "pkg:pypi/numpy@>=1.24",
       "scope": "required",
+      "type": "library"
+    },
+    {
+      "bom-ref": "pkg:pypi/pandas@>=2.0",
+      "name": "pandas",
+      "properties": [
+        {
+          "name": "interface-atlas:usage",
+          "value": "受体表达面板：CSV 读取（[atlas] extras）"
+        },
+        {
+          "name": "interface-atlas:main-verdict-chain",
+          "value": "false"
+        },
+        {
+          "name": "interface-atlas:license-verification",
+          "value": "pending-upstream-check"
+        }
+      ],
+      "purl": "pkg:pypi/pandas@>=2.0",
+      "scope": "optional",
+      "type": "library"
+    },
+    {
+      "bom-ref": "pkg:pypi/matplotlib@>=3.7",
+      "name": "matplotlib",
+      "properties": [
+        {
+          "name": "interface-atlas:usage",
+          "value": "受体热图生成（[atlas] extras，可选绘图）"
+        },
+        {
+          "name": "interface-atlas:main-verdict-chain",
+          "value": "false"
+        },
+        {
+          "name": "interface-atlas:license-verification",
+          "value": "pending-upstream-check"
+        }
+      ],
+      "purl": "pkg:pypi/matplotlib@>=3.7",
+      "scope": "optional",
+      "type": "library"
+    },
+    {
+      "bom-ref": "pkg:pypi/cryptography@>=42",
+      "name": "cryptography",
+      "properties": [
+        {
+          "name": "interface-atlas:usage",
+          "value": "Ed25519 证明签名（proof.py 延迟 import；未安装时回退 HMAC-SHA256）"
+        },
+        {
+          "name": "interface-atlas:main-verdict-chain",
+          "value": "false"
+        },
+        {
+          "name": "interface-atlas:license-verification",
+          "value": "pending-upstream-check"
+        }
+      ],
+      "purl": "pkg:pypi/cryptography@>=42",
+      "scope": "optional",
+      "type": "library"
+    },
+    {
+      "bom-ref": "pkg:pypi/pytest@>=7",
+      "name": "pytest",
+      "properties": [
+        {
+          "name": "interface-atlas:usage",
+          "value": "测试运行器（[test]/[dev] extras）"
+        },
+        {
+          "name": "interface-atlas:main-verdict-chain",
+          "value": "false"
+        },
+        {
+          "name": "interface-atlas:license-verification",
+          "value": "pending-upstream-check"
+        }
+      ],
+      "purl": "pkg:pypi/pytest@>=7",
+      "scope": "optional",
+      "type": "library"
+    },
+    {
+      "bom-ref": "pkg:pypi/build@>=1.0",
+      "name": "build",
+      "properties": [
+        {
+          "name": "interface-atlas:usage",
+          "value": "构建 wheel/sdist（[dev] extras）"
+        },
+        {
+          "name": "interface-atlas:main-verdict-chain",
+          "value": "false"
+        },
+        {
+          "name": "interface-atlas:license-verification",
+          "value": "pending-upstream-check"
+        }
+      ],
+      "purl": "pkg:pypi/build@>=1.0",
+      "scope": "optional",
+      "type": "library"
+    },
+    {
+      "bom-ref": "pkg:pypi/twine@>=5.0",
+      "name": "twine",
+      "properties": [
+        {
+          "name": "interface-atlas:usage",
+          "value": "发布校验与上传（[dev] extras）"
+        },
+        {
+          "name": "interface-atlas:main-verdict-chain",
+          "value": "false"
+        },
+        {
+          "name": "interface-atlas:license-verification",
+          "value": "pending-upstream-check"
+        }
+      ],
+      "purl": "pkg:pypi/twine@>=5.0",
+      "scope": "optional",
       "type": "library"
     },
     {
@@ -88,8 +172,8 @@
   ],
   "metadata": {
     "component": {
-      "bom-ref": "pkg:pypi/interface-atlas@1.4.0",
-      "description": "非药物接口层：物理信号接收器图谱 + 证据剂量图谱",
+      "bom-ref": "pkg:pypi/interface-atlas@2.1.0",
+      "description": "物理干预的可信度基础设施：剂量报告规范 + 三模态剂量场 + VNS/ECAP + 可验证 Dose Card",
       "name": "interface-atlas",
       "properties": [
         {
@@ -98,11 +182,11 @@
         },
         {
           "name": "interface-atlas:note",
-          "value": "判定内核与三入口零第三方依赖；完整包依赖见 components。"
+          "value": "判定内核零第三方依赖；numpy 为必需数值引擎，pandas/matplotlib 等按 extras 安装，完整清单见 components。"
         }
       ],
       "type": "application",
-      "version": "1.4.0"
+      "version": "2.1.0"
     },
     "timestamp": "2026-11-20T00:00:00Z",
     "tools": [
@@ -113,7 +197,7 @@
       }
     ]
   },
-  "serialNumber": "urn:uuid:9e408ec9-0b50-e604-b6f0-ebcb9f668118",
+  "serialNumber": "urn:uuid:8165e612-17b7-e70a-1c51-6554e988ba89",
   "specVersion": "1.5",
   "version": 1
 }
