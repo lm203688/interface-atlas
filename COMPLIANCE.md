@@ -56,6 +56,9 @@ cat SECURITY.md MCP_SECURITY_REVIEW.md
 
 # 5. 测试与凭证门禁证据
 python -m pytest tests -q
+
+# 6. 机器可核查的合规证据包（v2.1：7 条映射 + 7 条可执行自检，失败即如实报 fail）
+python -m interface_atlas.cli compliance   # 同义入口：GET /api/compliance、MCP compliance_pack
 ```
 
 指标可用性：CI 在 Ubuntu/Windows × Python 3.11–3.14 八组矩阵跑全部测试；延迟与确定性基线见 `benchmarks/baseline.json`。
