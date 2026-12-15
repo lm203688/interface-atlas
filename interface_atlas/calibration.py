@@ -42,8 +42,9 @@ from pathlib import Path
 import numpy as np
 
 from .light_field import TissueOptics, dose_field
+from .paths import resource_dir
 
-REPORT_PATH = Path(__file__).resolve().parent.parent / "data" / "calibration_report.json"
+REPORT_PATH = resource_dir("data") / "calibration_report.json"
 
 # 校准域（覆盖组织光学参数的真实量级，见 TISSUE_PRESETS 与文献 NIR 典型值）
 # 实测 r 在 μa 0.2–3.0 / μs' 40–100 稳定在 1.13–1.16，与低吸收域一致——系统偏差
