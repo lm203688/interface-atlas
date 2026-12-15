@@ -2,6 +2,82 @@
 
 遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本。
 
+## [2.1.0] - 2026-12-16
+
+前沿安全/合规融合：Agent 级物料清单（AgBOM）钉住 + EU AI Act 证据包从静态文档升级为机器可核查。
+**判定内核零改动**：claimcheck / paramcheck / dosimetry / 103 条证据 / 48 条 L1 条文与注册表字节不变。
+
+### 新增
+
+- **AgBOM-lite v0.1**（`agbom.json` + `scripts/generate_agbom.py`）：对 17 个 MCP 工具的
+  description / inputSchema 做 SHA-256 指纹钉住，含 agent 部署属性（networkEgress / filesystemWrite 均为 false）、
+  数据源指纹（103 条证据 + L1 条文 pinnedRef）与策略声明；确定性生成，`--check` 已入 CI。
+  对齐 NSA MCP 安全指南的工具清单钉住建议、CycloneDX ASBOM 提案与 OWASP AgBOM 方向。
+- **可执行合规证据包**（`compliance.py`）：COMPLIANCE.md 的 7 条 EU AI Act 静态映射 +
+  7 条可执行自检（meta 完整性、边界措辞、17 个 schema 闭合、工具描述边界声明、AgBOM / SBOM 指纹钉住）；
+  三入口同步：CLI `compliance`、REST `GET /api/compliance`、MCP `compliance_pack`（第 17 个工具）。
+  自检失败即如实报 fail，不以文档措辞粉饰。
+
+### 修复
+
+- `test_verify_cli_detects_tamper` 输出串包导致 JSON 解析 "Extra data"；
+- `MCP_SECURITY_REVIEW.md` §2 六行乱码，按 `mcp_server.py` 真实描述重写；
+- `evidence_query` 工具描述补齐边界语句（仅检索已有证据，不生成新证据、不联网补库）。
+
+测试 252 → **269 passed**。
+
+## [2.0.0] - 2026-12-07
+
+产品化交付层：把 v1.x 的「报告审计 + 剂量场」推进到「协议对齐 → 绝对剂量 → 神经剂量 → 可验证 Dose Card」。
+**冻结项零改动**：`dosimetry.DOSE_SPEC`、48 条 L1 条文、103 条证据、四层判定与 v1 注册表字节。
+
+### 新增
+
+- **规范 v2**（`spec_v2.py`）：8 组公开标准字段映射（ITRUSST 超声、WALT PBM、Shannon 电荷等），
+  在 v1 四层完整性之上给出 `v2_coverage`、`combined_coverage` 与**按标准分组的缺失字段**；
+  未知模态 fail-closed。导出 `schema/dose_report_v2.schema.json`，测试逐字段比对防漂移。
+- **绝对光剂量**（`absolute_dose.py`）：实测功率 + 光斑 + 距离/发散角 + 组织预设 + 靶区深度 →
+  表面辐照度、靶区吸收功率密度、J/cm³、95% 区间、深度剖面与不确定度预算；
+  显式计入 P1 对 MC 的 15.3% 系统偏差；设定功率而非实测功率时降级并告警。
+- **暴露算子**（`exposure.py`）：光化学（光子吸收/作用谱）、光热（温升/CEM43）、机械（PIEZO1/TRPV4 Hill）、
+  电（膜极化/激活概率）、受体占据（Hill）五个可检验算子，输出机制假设、证据 ID 与推翻条件。
+- **VNS/ECAP 神经剂量**（`vns.py`）：Aα/Aβ/Aγ/B/C 纤维 Weiss/Lapicque 阈值、对数正态招募、
+  归一化 ECAP、Shannon 电荷安全、治疗窗判定与目标招募逆向求电流。
+- **可验证输出**（`proof.py`）：规范化 JSON + SHA-256；默认 HMAC-SHA256，配置
+  `INTERFACE_ATLAS_ED25519_SEED` 时使用 Ed25519；`verify()` 可离线检出篡改。
+- **Dose Card**（`dose_card.py`）：一次评估压缩为一页——宣称判定、支持/反证、剂量、缺口、安全限制、
+  指纹；输出 JSON / Markdown / 自包含可打印 HTML。
+- **三入口同步**：CLI `spec-v2` / `absolutedose` / `exposure` / `vns` / `dosecard` / `verify`；
+  REST `/api/spec-v2`、`/api/spec-v2/validate`、`/api/absolute-dose`、`/api/exposure`、`/api/operators`、
+  `/api/vns`、`/api/dosecard`、`/api/dosecard.html`、`/api/verify`、`/api/verify-card`；
+  MCP 由 10 个工具扩到 16 个（新增 `spec_v2_validate` / `absolute_dose` / `exposure_operator` /
+  `vns_neural_dose` / `dose_card` / `verify_proof`）。
+- **Case 工作台**（`web/index.html` 重写）：六步导航、协议字段动态表单、深度-剂量 SVG 与 95% 带、
+  纤维招募条、ECAP 曲线表、Dose Card 导出与离线校验；零前端依赖、可离线打开 API 页面。
+- **资源定位与打包**（`paths.py` + `pyproject.toml`）：源码树、可编辑安装、wheel 共享目录
+  （`share/interface-atlas/`）与环境变量 `INTERFACE_ATLAS_HOME` 四级解析；
+  wheel 打包 data/schema/web（不含 16 MB HPA 原始 zip）；版本升 `2.0.0`。
+  依赖分层：`numpy` 必需；`pandas/matplotlib` 降为 `[atlas]` extras，`cryptography` 为 `[proof]`，
+  另设 `[test]/[dev]/[all]`；CLI 对受体面板/交叉核验改为延迟导入，未装 extras 时给安装提示而不是崩溃。
+- **测试**：新增 v2 产品层、服务层与 Web 端点测试；全量 **252 passed**。
+
+### 诚实边界
+
+- 绝对剂量是降阶模型输出，不是体内实测，未做体模标定；组织光学预设必须被实测/反演值替换。
+- 神经剂量阈值与 ECAP 为文献量级近似，不是临床刺激处方；Shannon 限只覆盖电荷密度一个安全面。
+- Dose Card 与 `proof` 只证明输出完整性，不构成医疗建议、监管结论、时间戳或法律证据。
+- 签名 tag、Zenodo DOI、PyPI 发布、真实临床/湿实验验证仍需维护者账号或外部合作，未在本版完成。
+
+### 修复
+
+- **证明跨语言验签**：`proof.canonical_json()` 归一 `1.0 → 1`、`-0.0 → 0`。此前 Python 输出经
+  JavaScript 等 JSON 解析器往返后（`1.0` 变 `1`）会被误判为「内容已被修改」，浏览器内 Dose Card
+  验签必失败；新增回归测试并已用真实浏览器端到端复验。
+- `spec_v2.schema()` 的 `x-tier-weights` 键统一为字符串，保证 JSON 往返与静态 schema 字节一致。
+- SBOM 生成器与测试显式使用 UTF-8 子进程解码，消除 Windows GBK 环境噪声；SBOM 按
+  required/optional 分列并覆盖 extras。
+- CLI 读取用户 JSON 支持 UTF-8 BOM（`utf-8-sig`），Windows PowerShell 生成的报告不再解析失败。
+
 ## [1.4.0] - 2026-11-23
 
 P2 数值场完整通路：外部真解可读 + 全指标。**判定内核、103 条证据、L1 条文内容零改动**。
