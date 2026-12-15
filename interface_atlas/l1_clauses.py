@@ -35,9 +35,10 @@ SCHEMA_NAME = "l1_clauses/v1"
 SPEC_VERSION = "1.0.0"
 PINNED_REF = "v1.4.0"
 
-_ROOT = Path(__file__).resolve().parents[1]
-REGISTRY_PATH = _ROOT / "schema" / "l1_clauses_v1.json"
-EVIDENCE_PATH = _ROOT / "data" / "evidence_matrix.csv"
+from .paths import resource_dir
+
+REGISTRY_PATH = resource_dir("schema") / "l1_clauses_v1.json"
+EVIDENCE_PATH = resource_dir("data") / "evidence_matrix.csv"
 
 # 模态短码：与 DOSE_SPEC 插入顺序一致；短码一经发布不得更改。
 MODALITY_CODES = {
