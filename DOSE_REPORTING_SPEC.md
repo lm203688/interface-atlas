@@ -5,6 +5,10 @@
 > 状态：**社区草案 v1**，非 ICRU / FDA / ISO 官方标准。欢迎引用、复现、挑错。
 > 机器可读版本：`schema/dose_report_v1.schema.json`（JSON Schema draft 2020-12）
 > 实证依据：`data/dose_gap_map.json`（由 `python -m interface_atlas.cli dosegap` 生成）
+>
+> **v2 扩展（2026-12-07）**：在同一四层本体上增加公开报告标准字段映射（ITRUSST 超声 / WALT PBM / Shannon 电荷等），
+> 机器可读版本为 `schema/dose_report_v2.schema.json`，校验入口 `python -m interface_atlas.cli spec-v2 --file report.json`。
+> v2 只增不改：v1 的四层定义、条文与判定保持冻结。
 
 ## 0. 为什么需要这份规范
 
