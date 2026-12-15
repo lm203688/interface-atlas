@@ -1,6 +1,6 @@
 # MCP 工具安全过检清单
 
-日期：2026-11-20　|　对象：`interface_atlas/mcp_server.py`（10 个工具，stdio 传输）　|　依据：NSA MCP 安全指南（CSI_MCP_SECURITY.PDF, 2026-05）与 OWASP MCP Top 10 的检查维度
+日期：2026-11-20（v1 审计）／2026-12-07（v2 增量）／2026-12-16（v2.1 增量）　|　对象：`interface_atlas/mcp_server.py`（17 个工具，stdio 传输）　|　依据：NSA MCP 安全指南（CSI_MCP_SECURITY.PDF, 2026-05）与 OWASP MCP Top 10 的检查维度
 
 **性质说明**：这是工程自查，不是第三方安全认证。每条状态都给出代码证据，未做的一律标"未做"，不用"已考虑"冒充"已实现"。
 
@@ -11,9 +11,9 @@
 | 检查维度 | 状态 | 证据 / 说明 |
 |---|---|---|
 | 传输面最小化 | ✅ 已做 | 仅 stdio，newline-delimited JSON-RPC；无网络监听、无 HTTP 出站 |
-| 工具只读 | ✅ 已做 | 10 个工具全部经 `service.py` 读数据后计算；无写文件、无 shell、无环境变量读取 |
-| 能力声明明确 | ✅ 已做 | 每个工具 description 写明适用域与"不可用于临床决策 / 非监管结论 / 非真实患者"等边界 |
-| 输入键白名单 | ✅ v1.1.0 起 | 10 个 `inputSchema` 全部 `additionalProperties: false`；服务端 `_validate_args()` 真正拒绝未知键，不是只写在文档里 |
+| 工具只读 | ✅ 已做 | 17 个工具全部经 `service.py` 读数据后计算；无写文件、无 shell、无环境变量读取 |
+| 能力声明明确 | ✅ 已做 | 每个工具 description 写明适用域与"不可用于临床决策 / 非监管结论 / 非真实患者"等边界；描述完整性由 `compliance.py` 机器自检（v2.1） |
+| 输入键白名单 | ✅ v1.1.0 起 | 17 个 `inputSchema` 全部 `additionalProperties: false`；服务端 `_validate_args()` 真正拒绝未知键，不是只写在文档里 |
 | 资源耗尽防护 | ✅ v1.1.0 起 | `service.py` 统一夹取：`n ≤ 1000`、`limit ≤ 500`、文本 ≤ 4000 字符；三入口共享 |
 | 错误不泄露栈 | ⚠️ 部分 | 参数错误/未知工具返回精简文案；未预期异常仍向 **stderr** 打印 traceback（不进响应，但 stderr 可能被客户端采集） |
 | 工具名枚举固定 | ✅ 已做 | `_DISPATCH` 白名单；未知工具返回 `isError: true`，不做模糊匹配 |
@@ -41,6 +41,13 @@
 | `headmodel_license` | fail-closed 商用许可判定 | 不替代法律顾问 | `name` 必填 |
 | `l3_cases` | 4 个基准案例 + 推翻条件 | 不聚合总分、不宣称疗效 | 无参数 |
 | `atlas_report` | 宣称→证据一次跑通 | 非临床决策 | `text` ≤ 4000 字符 |
+| `spec_v2_validate` | v1 四层完整性 + v2 标准对齐（ITRUSST / WALT / Shannon），按标准分组缺失字段 | 非监管结论；缺失表示报告不足，不表示疗效无效 | `payload` 必填且含 modality |
+| `absolute_dose` | 功率计功率 + 光斑 + 深度 → J/cm³ + 95% 区间；无实测功率降级为标称值 | 非临床处方；未做体模标定 | `params` 必填，功率/面积/深度/时长为正数 |
+| `exposure_operator` | 五算子（光化学/光热/机械/电/受体占据）物理剂量→细胞暴露 | 机制假设，非疗效预测；阈值需实验标定 | `operator` 枚举五选一 + `params` 必填 |
+| `vns_neural_dose` | 纤维招募 + 归一化 ECAP + Shannon 电荷安全 | 阈值为文献近似，绝对 ECAP 不可信；非临床处方 | `params` 必填，电流/脉宽/面积为正数 |
+| `dose_card` | 一页可验证 Dose Card（JSON + Markdown） | 非医疗建议、非监管结论、非投资建议 | `text` 必填且 ≤ 4000 字符 |
+| `verify_proof` | 离线验证 payload + 证明体哈希与签名 | 非可信时间戳、非法律证据；不替代第三方审计 | `payload` / `proof` 必填 |
+| `compliance_pack` | EU AI Act 证据包：7 条映射 + 7 条机器自检（v2.1） | 工程自查、非合规认证，不构成法律意见 | 无参数 |
 
 ---
 
@@ -49,7 +56,7 @@
 `tests/test_mcp.py` 与 `tests/test_production_hardening.py` 覆盖：
 
 - 未知工具、未知参数、空文本 → `isError: true`，不崩服务；
-- 10 个 schema 全部 `additionalProperties: false`（逐工具断言）；
+- 17 个 schema 全部 `additionalProperties: false`（逐工具断言）；
 - `n=10⁹` → 实际抽样 1000；`limit=10⁹` → 不超过 500；5000 字符文本 → `ValueError`；
 - 同一宣称经 MCP 与经内核调用，判定与证据指纹逐字节一致（零分叉）；
 - 完整 stdio 会话：initialize → notification → tools/call，响应 id 顺序正确。
