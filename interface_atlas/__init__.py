@@ -25,11 +25,17 @@
   harvest_validation —— 产线独立验证：独立解析器交叉核对 + I/O 替换三态检验
   l1_clauses   —— L1 可引用条文：DOSE_SPEC → 稳定条文 ID + 真实出处注册表（外部引用锚点）
   field_import —— P2 真解导入：SimNIBS NIfTI / k-Wave MAT(HDF5) / 开放 NPZ → NumericField（显式单位、可选依赖优雅降级）
+  spec_v2      —— 剂量报告规范 v2：ITRUSST/WALT/Shannon 字段映射 + 标准对齐校验器
+  absolute_dose —— 绝对光剂量：实测功率 → 表面辐照度 → 靶区 J/cm³ + 95% 区间
+  exposure     —— 暴露算子：物理剂量 → 细胞暴露（机制假设、可证伪）
+  vns          —— VNS/ECAP 神经剂量：纤维招募 + 治疗窗 + 电荷安全
+  proof        —— 内容哈希 + 可选签名：可离线验证的输出
+  dose_card    —— 一页 Dose Card：剂量 + 证据 + 缺口 + 可验证指纹
 
 MIT License.
 """
 
-__version__ = "1.4.0"
+__version__ = "2.1.0"
 
 from . import calibration, dosimetry, light_field, mc_light, paramcheck  # noqa: F401
 from . import ultrasound_field, us_validation  # noqa: F401
@@ -37,3 +43,4 @@ from . import electric_field, es_validation  # noqa: F401
 from . import anatomy, dose_features, l3bench, l3_validation  # noqa: F401
 from . import l1_clauses  # noqa: F401
 from . import field_import  # noqa: F401
+from . import spec_v2, absolute_dose, exposure, vns, proof, dose_card  # noqa: F401
