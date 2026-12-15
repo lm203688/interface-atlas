@@ -7,8 +7,12 @@
 """
 from __future__ import annotations
 
+import json
+import math
+
 from . import __version__, anatomy, claimcheck, dosimetry, evidence, l3bench, paramcheck
 from . import light_field, ultrasound_field as usfield, electric_field as esfield
+from . import absolute_dose as absdose, dose_card as dosecard, exposure, proof, spec_v2, vns
 
 BOUNDARY = (
     "科研降阶模型与社区草案规范，非临床处方、非监管结论、不构成医疗建议；"
@@ -39,6 +43,29 @@ def _clamp_int(value, *, lo: int, hi: int, default: int) -> int:
     except (TypeError, ValueError):
         v = default
     return max(lo, min(hi, v))
+
+
+def _num(params: dict, key: str, *, default=None, lo=None, hi=None,
+         required: bool = False) -> float | None:
+    """从 params 取数值并做边界校验；缺失时按 required 决定报错或取默认值。"""
+    if not isinstance(params, dict):
+        raise ValueError("params 必须为对象")
+    raw = params.get(key)
+    if raw is None or raw == "":
+        if required:
+            raise ValueError(f"缺少必填参数 {key}")
+        return default
+    try:
+        v = float(raw)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"参数 {key} 必须为数值") from exc
+    if not math.isfinite(v):
+        raise ValueError(f"参数 {key} 必须为有限数")
+    if lo is not None and v < lo:
+        raise ValueError(f"参数 {key} 不能小于 {lo}")
+    if hi is not None and v > hi:
+        raise ValueError(f"参数 {key} 不能大于 {hi}")
+    return v
 
 
 def meta() -> dict:
@@ -141,7 +168,150 @@ def dose_field(modality: str, params: dict) -> dict:
             n_harmonics=int(params.get("n_harmonics", 32)),
         )
         return _wrap(res.as_dict())
-    raise ValueError(f"未知模态 {modality}；可用：light / ultrasound / electric")
+    if modality == "vns":
+        res = vns.neural_dose(
+            _num(params, "current_ma", required=True, lo=1e-9),
+            _num(params, "pulse_width_us", required=True, lo=1e-9),
+            electrode_area_cm2=_num(params, "electrode_area_cm2", default=0.10, lo=1e-6),
+            frequency_hz=_num(params, "frequency_hz", default=20.0, lo=1e-9),
+            target_recruitment=_num(params, "target_recruitment", default=0.5, lo=0.01, hi=0.99),
+        )
+        return _wrap(res)
+    raise ValueError(f"未知模态 {modality}；可用：light / ultrasound / electric / vns")
+
+
+# ---------------------------------------------------------------------------
+# v2 产品层：标准对齐 / 绝对剂量 / 暴露算子 / VNS / 证明 / Dose Card
+# ---------------------------------------------------------------------------
+
+def spec_v2_validate(payload: dict, source_id: str = "") -> dict:
+    """剂量报告 v2 标准对齐校验（ITRUSST / WALT / Shannon）。"""
+    if not isinstance(payload, dict):
+        raise ValueError("payload 必须为对象")
+    if not payload.get("modality"):
+        raise ValueError("payload 需含 modality 字段")
+    return _wrap(spec_v2.validate(payload, source_id=source_id or str(payload.get("id", ""))))
+
+
+def spec_v2_schema() -> dict:
+    """导出 v2 JSON Schema（机器可读报告契约）。"""
+    return _wrap({"schema": spec_v2.schema()})
+
+
+def absolute_light_dose(params: dict) -> dict:
+    """绝对光剂量：实测功率 + 光斑 + 深度 → J/cm³ + 95% 区间。"""
+    params = dict(params or {})
+    profile = params.get("depth_profile_cm")
+    if profile is not None:
+        if not isinstance(profile, (list, tuple)) or not profile:
+            raise ValueError("depth_profile_cm 必须为非空数组")
+        if len(profile) > 100:
+            raise ValueError("depth_profile_cm 最多 100 个点")
+        profile = tuple(float(x) for x in profile)
+    res = absdose.absolute_dose(
+        _num(params, "power_w", required=True, lo=1e-12),
+        _num(params, "beam_area_cm2", required=True, lo=1e-12),
+        _num(params, "depth_cm", required=True, lo=1e-9),
+        _num(params, "exposure_time_s", required=True, lo=1e-9),
+        tissue=str(params.get("tissue", "muscle_nir")),
+        distance_cm=_num(params, "distance_cm", default=0.0, lo=0.0),
+        divergence_half_angle_deg=_num(params, "divergence_half_angle_deg", default=0.0, lo=0.0, hi=89.9),
+        geometry=str(params.get("geometry", "plane")),
+        measured_power=bool(params.get("measured_power", True)),
+        depth_profile_cm=profile,
+    )
+    return _wrap(res)
+
+
+def exposure_operator(name: str, params: dict) -> dict:
+    """暴露算子：物理剂量 → 细胞暴露（机制假设，非疗效）。"""
+    if not isinstance(name, str) or not name:
+        raise ValueError("算子名不能为空")
+    return _wrap(exposure.evaluate(name, dict(params or {})))
+
+
+def exposure_operators() -> dict:
+    """算子目录。"""
+    return _wrap({"operators": exposure.catalog()})
+
+
+def vns_neural_dose(params: dict) -> dict:
+    """VNS/ECAP 神经剂量：电流/脉宽/电极 → 招募 + 治疗窗 + 电荷安全。"""
+    params = dict(params or {})
+    dose = vns.neural_dose(
+        _num(params, "current_ma", required=True, lo=1e-9),
+        _num(params, "pulse_width_us", required=True, lo=1e-9),
+        electrode_area_cm2=_num(params, "electrode_area_cm2", default=0.10, lo=1e-6),
+        frequency_hz=_num(params, "frequency_hz", default=20.0, lo=1e-9),
+        target_recruitment=_num(params, "target_recruitment", default=0.5, lo=0.01, hi=0.99),
+    )
+    curve = None
+    if params.get("currents_ma") is not None:
+        currents = params["currents_ma"]
+        if not isinstance(currents, (list, tuple)) or not currents:
+            raise ValueError("currents_ma 必须为非空数组")
+        if len(currents) > 200:
+            raise ValueError("currents_ma 最多 200 个点")
+        curve = vns.ecap_curve([float(x) for x in currents], float(params["pulse_width_us"]),
+                               electrode_area_cm2=float(params.get("electrode_area_cm2", 0.10)))
+    return _wrap({"dose": dose, "ecap_curve": curve})
+
+
+def dose_card(payload: dict) -> dict:
+    """完整评估旅程 → Dose Card（JSON + Markdown），带内容哈希与签名。"""
+    if not isinstance(payload, dict):
+        raise ValueError("payload 必须为对象")
+    text = _bounded_text(payload.get("text", ""))
+    claim = claimcheck.check(text)
+
+    audit = None
+    v2 = None
+    report = payload.get("report")
+    if report:
+        if not isinstance(report, dict) or not report.get("modality"):
+            raise ValueError("report 需为含 modality 的对象")
+        audit = json.loads(dosimetry.to_json(dosimetry.audit(report, source_id=str(report.get("id", "")))))
+        v2 = spec_v2.validate(report, source_id=str(report.get("id", "")))
+
+    absolute = None
+    if payload.get("absolute"):
+        absolute = absolute_light_dose(payload["absolute"])["result"]
+    vns_result = None
+    if payload.get("vns"):
+        vns_result = vns_neural_dose(payload["vns"])["result"]["dose"]
+    exposure_result = None
+    if payload.get("exposure"):
+        exp = payload["exposure"]
+        if not isinstance(exp, dict) or not exp.get("operator"):
+            raise ValueError("exposure 需为含 operator 的对象")
+        exposure_result = exposure.evaluate(exp["operator"], dict(exp.get("params") or {}))
+
+    card = dosecard.build(
+        claim_text=text, claim_result=claim, dose_audit=audit,
+        absolute=absolute, vns_result=vns_result, exposure=exposure_result,
+        spec_v2=v2, generated_utc=payload.get("generated_utc"),
+    )
+    return _wrap({"card": card, "markdown": dosecard.to_markdown(card)})
+
+
+def dose_card_html(payload: dict) -> str:
+    """Dose Card 的自包含 HTML（供浏览器直接打印/分享）。"""
+    card = dose_card(payload)["result"]["card"]
+    return dosecard.to_html(card)
+
+
+def verify_proof(payload: dict, proof_doc: dict) -> dict:
+    """离线验证任意 payload + 证明体。"""
+    if not isinstance(payload, dict) or not isinstance(proof_doc, dict):
+        raise ValueError("payload 与 proof 均须为对象")
+    return _wrap(proof.verify(payload, proof_doc))
+
+
+def verify_card(card: dict) -> dict:
+    """验证一张 Dose Card 的签名与内容哈希。"""
+    if not isinstance(card, dict):
+        raise ValueError("card 必须为对象")
+    return _wrap(dosecard.verify_card(card))
 
 
 def headmodel_list() -> dict:
