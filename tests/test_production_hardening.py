@@ -39,7 +39,7 @@ def test_sbom_matches_pyproject_and_is_deterministic():
     assert required == declared, "SBOM 与 pyproject 声明的依赖漂移"
 
     r = subprocess.run([sys.executable, "scripts/generate_sbom.py", "--check"],
-                       cwd=ROOT, capture_output=True, text=True)
+                       cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
     assert r.returncode == 0, r.stdout + r.stderr
 
 
@@ -82,7 +82,7 @@ def test_bad_limit_falls_back_to_default():
 def test_all_mcp_tools_close_input_schema():
     tools = mcp_server.handle_message({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}
                                       )["result"]["tools"]
-    assert len(tools) == 10
+    assert len(tools) == 17
     for t in tools:
         assert t["inputSchema"]["additionalProperties"] is False, t["name"]
         assert "不可" in t["description"] or "非" in t["description"] or "限制" in t["description"] or \
