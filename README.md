@@ -26,6 +26,12 @@
 | `dose_features` | 给 L3 基准供数：剂量场到底该怎么描述 | 三模态多指标抽取 + 真解全指标抽取 | 峰值+衰减+穿透+聚焦性+覆盖向量，逐项标 analytic/proxy/unavailable |
 | `field_import` | 外部真解怎么进我们的口径 | SimNIBS NIfTI / k-Wave MAT(HDF5) / 开放 NPZ（可选依赖优雅降级） | `NumericField`（显式单位+各向异性体素）→ 全指标；不猜单位、不复制数据 |
 | `l3bench` / `l3_validation` | 剂量-效应公开基准：能不能比、可不可以证伪 | 三层因果断裂 + 4 个一手案例 + 独立验证 | 多指标评测协议（拒绝单一 MAE）、每案带推翻条件、无聚合总分 |
+| `spec_v2` | 一份剂量报告是否对齐公开报告标准 | ITRUSST 超声 / WALT PBM / Shannon 电荷等 8 组字段映射 | v1 四层完整性 + v2 标准覆盖率 + 按标准分组的缺失字段 + `schema/dose_report_v2.schema.json` |
+| `absolute_dose` | 功率计读数 → 靶区绝对能量密度，误差多大 | 实测表面功率 + P1 扩散近似 + 不确定度预算 | J/cm³ + 95% 区间 + 深度剖面 + 适用域告警（含 P1 对 MC 的系统偏差） |
+| `exposure` | 物理剂量 → 细胞暴露，机制上说得通吗 | 光化学 / 光热 / 机械 / 电 / 受体占据五个算子 | 可检验中间量 + 机制假设 ID + 推翻条件（阈值未标定处明确标注） |
+| `vns` | 电流/脉宽/电极 → 神经剂量与电荷安全 | Aα/Aβ/Aγ/B/C 纤维阈值 + 对数正态招募 + Shannon 限 | 纤维招募、归一化 ECAP、治疗窗、每相电荷密度、逆向求电流 |
+| `proof` | 这份输出有没有被改过 | 规范化 JSON + SHA-256 + HMAC / 可选 Ed25519 | 内容指纹 + 签名 + 离线 `verify()`；只证明完整性，不冒充时间戳/法律证据 |
+| `dose_card` | 一次评估能否一页带走并可核验 | 上述模块的组合 | JSON / Markdown / 自包含 HTML，含剂量、证据、缺口、边界与指纹 |
 
 > **v0.4 战略转向**：项目从「证据审计工具」升级为「物理干预剂量学操作系统」的 L1 层。放疗靠 ICRU 报告标准 + DICOM-RT + TPS 成为精确医学；物理干预仍缺这一层。详见 [`DOSE_REPORTING_SPEC.md`](DOSE_REPORTING_SPEC.md) 与项目战略文档。`paramcheck`（判决）与 `dosimetry`（完整性诊断）正交并存，前者不放宽。
 >
@@ -42,7 +48,10 @@
 ## 安装与快速开始
 
 ```bash
-pip install -r requirements.txt
+pip install -e .                  # 基础：numpy（判定内核本身零第三方依赖）
+pip install -e ".[atlas]"        # 受体表达面板 / 热图（pandas + matplotlib）
+pip install -e ".[proof]"        # Ed25519 证明签名（cryptography）
+pip install -r requirements.txt  # 开发环境（含 pandas/matplotlib/pytest）
 
 # 下载 HPA 单细胞 RNA 表（16.4 MB，不入库）
 curl -L -o data/rna_single_cell_type.tsv.zip \
@@ -119,9 +128,9 @@ CLI 之外，同一判定内核有三个等价入口，结果逐字节一致（�
 
 | 入口 | 启动方式 | 适用 |
 |---|---|---|
-| **MCP 服务**（AI 代理） | `python -m interface_atlas.mcp_server` | Claude / Cursor / Kimi 等 MCP 客户端零配置接入 10 个工具 |
+| **MCP 服务**（AI 代理） | `python -m interface_atlas.mcp_server` | Claude / Cursor / Kimi 等 MCP 客户端零配置接入 17 个工具 |
 | **本地 Web API** | `python -m interface_atlas.webapp --port 7100` | REST 调用（仅绑 127.0.0.1，公网部署请自行加认证与 TLS） |
-| **交互站** | 启动 Web API 后浏览器打开 `http://127.0.0.1:7100/` | 五步评估旅程（宣称→证据→参数→剂量→基准）一屏跑通 |
+| **交互站** | 启动 Web API 后浏览器打开 `http://127.0.0.1:7100/` | 六步 Case 工作台（宣称→协议→剂量→暴露→证据→导出 Dose Card）一屏跑通 |
 
 ```bash
 # 例：自然语言驱动完整旅程（MCP）
@@ -133,19 +142,19 @@ curl -s -X POST http://127.0.0.1:7100/api/claim \
   -d '{"text": "红光面板能抗衰老延寿"}'
 ```
 
-端点：`/api/claim` `/api/paramcheck` `/api/doseaudit` `/api/dosefield` `/api/evidence` `/api/report` `/api/headmodels` `/api/l3cases` `/api/meta`。每个响应都带证据指纹、库版本与边界声明，可被外部审计。判定内核与 CLI 完全同源，服务层只做搬运与呈现。
+端点：`/api/claim` `/api/paramcheck` `/api/doseaudit` `/api/dosefield` `/api/evidence` `/api/report` `/api/headmodels` `/api/l3cases` `/api/meta`，v2 的 `/api/spec-v2` `/api/spec-v2/validate` `/api/absolute-dose` `/api/exposure` `/api/operators` `/api/vns` `/api/dosecard` `/api/dosecard.html` `/api/verify` `/api/verify-card`，以及 v2.1 的 `/api/compliance`。每个响应都带证据指纹、库版本与边界声明，可被外部审计。判定内核与 CLI 完全同源，服务层只做搬运与呈现。
 
 ## 生产级工程件（v1.1）
 
 | 件 | 文件 | 用途 |
 |---|---|---|
-| 安全 | [`SECURITY.md`](SECURITY.md) / [`MCP_SECURITY_REVIEW.md`](MCP_SECURITY_REVIEW.md) | 三入口威胁模型、披露政策、10 工具逐项过检（含未做项） |
-| 供应链 | [`sbom.json`](sbom.json) / `scripts/generate_sbom.py` | CycloneDX 1.5，确定性生成，`--check` 入 CI |
-| 合规 | [`COMPLIANCE.md`](COMPLIANCE.md) | EU AI Act Art.50 / Art.4 / Art.5 逐条映射 + 可出示证据包 |
+| 安全 | [`SECURITY.md`](SECURITY.md) / [`MCP_SECURITY_REVIEW.md`](MCP_SECURITY_REVIEW.md) | 三入口威胁模型、披露政策、17 工具逐项过检（含未做项） |
+| 供应链 | [`sbom.json`](sbom.json) / [`agbom.json`](agbom.json) + 生成脚本 | CycloneDX 1.5 + AgBOM-lite v0.1（17 个 MCP 工具指纹钉住），确定性生成，`--check` 入 CI |
+| 合规 | [`COMPLIANCE.md`](COMPLIANCE.md) / `interface_atlas/compliance.py` | EU AI Act Art.50 / Art.4 / Art.5 逐条映射 + 机器可核查证据包（自检失败即如实报 fail） |
 | 可靠性 | [`benchmarks/baseline.json`](benchmarks/baseline.json) | 最差 P95 4.34 ms（上限 200 ms）、8 类响应 100% 确定性 |
 | 发布 | [`RELEASING.md`](RELEASING.md) | tag → 签名 → 发布说明；签名需维护者本人 GPG/sigstore 密钥 |
 
-**诚实边界**：判定内核与三入口零第三方依赖，但完整包声明 3 个直接依赖（numpy / pandas / matplotlib），SBOM 如实列出；MCP 已封堵未知参数与 `n`/`limit` 资源耗尽面，但整行请求字节上限、速率限制、输出 schema 声明仍未做（见过检清单）；签名 tag、Zenodo DOI、PyPI 发布尚未完成。
+**诚实边界**：判定内核（claimcheck / paramcheck / dosimetry / 证据查询）零第三方依赖；完整包仅必需 `numpy`（L2 数值引擎），`pandas` / `matplotlib` 降为 `[atlas]` extras（受体面板），`cryptography` 为 `[proof]` extras——SBOM 按 required/optional 如实分列。MCP 已封堵未知参数与 `n`/`limit` 资源耗尽面，但整行请求字节上限、速率限制、输出 schema 声明仍未做（见过检清单）；签名 tag、Zenodo DOI、PyPI 发布尚未完成。
 
 ## P1 证据产线（v1.2）
 
@@ -194,6 +203,41 @@ python -m interface_atlas.cli fieldimport kwave p.mat --unit MPa --variable p \
 ```
 
 三条铁律：**不猜单位**（`--unit` 必填）、**不复制外部数据**（只读路径、计算后弃数组）、**真解 ≠ 体内剂量**。nibabel / h5py 为可选依赖，未装时给明确降级指引（导出 NPZ 再读），不影响其它入口。格式契约与分级表见 [`FIELD_IMPORT.md`](FIELD_IMPORT.md)。
+
+## v2.0：从「审报告」到「出剂量卡」（产品层）
+
+v1.x 回答的是「这份报告缺什么、能不能复现」。v2.0 把同一内核推进到可交付流程：**协议对齐 → 绝对剂量 → 神经剂量 → 暴露算子 → 一页 Dose Card**。v1 的 `DOSE_SPEC`、48 条 L1 条文、103 条证据与四层判定全部冻结，v2 只增不改（`test_l1_clauses`、注册表字节校验仍在）。
+
+```bash
+# 1) 规范 v2：v1 四层完整性 + 公开标准对齐（ITRUSST / WALT / Shannon）
+python -m interface_atlas.cli spec-v2 --schema
+python -m interface_atlas.cli spec-v2 --file report.json
+
+# 2) 绝对光剂量：功率计读数 → 表面辐照度 → 靶区 J/cm³ + 95% 区间
+python -m interface_atlas.cli absolutedose --power 0.5 --area 25 --depth 0.3 \
+  --time 600 --tissue skin_red --profile 0.05,0.1,0.3,0.6
+
+# 3) VNS/ECAP 神经剂量：招募、治疗窗、Shannon 电荷安全
+python -m interface_atlas.cli vns --current 1.5 --pulse-width 250 --area 0.10 \
+  --curve 0.25,0.5,1,1.5,2,3
+
+# 4) 暴露算子：物理剂量 → 细胞暴露（机制假设，非疗效）
+python -m interface_atlas.cli exposure --operator receptor \
+  --params '{"concentration":10,"kd":10}'
+
+# 5) 一页 Dose Card（Markdown / 自包含 HTML）+ 离线校验
+python -m interface_atlas.cli dosecard --input payload.json --out dose-card.md
+python -m interface_atlas.cli dosecard --input payload.json --html --out dose-card.html
+python -m interface_atlas.cli verify --payload payload.json --proof proof.json
+```
+
+**v2 的三条新边界**（写进输出，不只写在文档）：
+
+- **绝对剂量不是实测体内剂量**。它由实测表面功率 + P1 降阶模型推算，95% 区间已包含 P1 对 Monte Carlo 的 15.3% 系统偏差与组织光学参数不确定度；深度过深时主动降级并告警。
+- **神经剂量不是刺激处方**。纤维阈值与 ECAP 形状是文献量级近似，输出只用于比较方案与检查电荷安全（Shannon k），不可直接用于人体参数设定。
+- **Dose Card 不是监管文件**。`proof` 只证明「这份输出自签发起未被修改」；HMAC 为开发默认，生产验签应配置 Ed25519（`INTERFACE_ATLAS_ED25519_SEED`），公钥分发与时间戳仍需外部流程。
+
+机器可读契约：[`schema/dose_report_v2.schema.json`](schema/dose_report_v2.schema.json)（由 `spec_v2.schema()` 导出，测试逐字段比对防漂移）。产品化说明与部署清单见 [`PRODUCT_V2.md`](PRODUCT_V2.md)。
 
 ## 接收器面板（13 个基因）
 
