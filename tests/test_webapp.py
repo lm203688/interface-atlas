@@ -123,3 +123,63 @@ def test_bad_json_400(server):
     with pytest.raises(urllib.error.HTTPError) as e:
         urllib.request.urlopen(req, timeout=15)
     assert e.value.code == 400
+
+
+# --- v2 产品层端点 -----------------------------------------------------------
+
+def test_v2_spec_validate_endpoint(server):
+    status, d = _post(server, "/api/spec-v2/validate",
+                      {"payload": {"id": "web", "modality": "photobiomodulation",
+                                   "measured_power": "0.5 W"}})
+    assert status == 200
+    assert 0.0 < d["result"]["v2_coverage"] <= 1.0
+    assert "standards" in d["result"]
+
+
+def test_v2_absolute_dose_endpoint(server):
+    status, d = _post(server, "/api/absolute-dose", {"params": {
+        "power_w": 0.5, "beam_area_cm2": 25, "depth_cm": 0.3,
+        "exposure_time_s": 600, "tissue": "skin_red"}})
+    assert status == 200
+    assert d["result"]["target"]["energy_density_j_cm3"] > 0
+    status, d = _post(server, "/api/absolute-dose", {"params": {"power_w": 1}})
+    assert status == 400 and "参数错误" in d["error"]
+
+
+def test_v2_exposure_and_vns_endpoints(server):
+    status, d = _post(server, "/api/exposure",
+                      {"operator": "mechanical", "params": {"pressure_pa": 2000}})
+    assert status == 200 and d["result"]["activation_probability"] > 0
+    status, d = _post(server, "/api/vns", {"params": {
+        "current_ma": 1.5, "pulse_width_us": 250, "currents_ma": [0.5, 1.5, 3]}})
+    assert status == 200
+    assert d["result"]["dose"]["ecap_norm"] > 0
+    assert len(d["result"]["ecap_curve"]) == 3
+
+
+def test_v2_dosecard_and_verify_endpoints(server):
+    status, d = _post(server, "/api/dosecard", {
+        "text": "红光面板能抗衰老",
+        "absolute": {"power_w": 0.5, "beam_area_cm2": 25, "depth_cm": 0.3,
+                     "exposure_time_s": 600},
+    })
+    assert status == 200
+    card = d["result"]["card"]
+    assert card["claim"]["verdict"] == "REFUTED"
+    assert d["result"]["markdown"]
+    status, v = _post(server, "/api/verify-card", {"card": card})
+    assert status == 200 and v["result"]["ok"] is True
+
+    req = urllib.request.Request(server + "/api/dosecard.html",
+                                 data=json.dumps({"text": "红光面板能抗衰老"}).encode("utf-8"),
+                                 headers={"Content-Type": "application/json"}, method="POST")
+    with urllib.request.urlopen(req, timeout=15) as r:
+        assert r.status == 200
+        assert "dose card" in r.read().decode("utf-8").lower()
+
+
+def test_v2_metadata_endpoints(server):
+    status, d = _get(server, "/api/spec-v2")
+    assert status == 200 and d["result"]["schema"]["properties"]["measured_power"]
+    status, d = _get(server, "/api/operators")
+    assert status == 200 and len(d["result"]["operators"]) == 5
