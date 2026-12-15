@@ -12,13 +12,13 @@ from __future__ import annotations
 
 import hashlib
 import json
-from pathlib import Path
 from typing import Any
 
 from . import evidence, harvest
+from .paths import resource_dir
 
-ROOT = Path(__file__).resolve().parents[1]
-EVIDENCE_CSV = ROOT / "data" / "evidence_matrix.csv"
+ROOT = resource_dir("data").parent
+EVIDENCE_CSV = resource_dir("data") / "evidence_matrix.csv"
 
 
 # --- 独立实现（不用 harvest 的正则） ----------------------------------------
