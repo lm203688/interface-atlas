@@ -5,11 +5,35 @@ import argparse
 import json
 from pathlib import Path
 
-from . import __version__, calibration, claimcheck, dosimetry, evidence, link, mc_light, paramcheck, receptors
+from . import __version__, calibration, claimcheck, dosimetry, evidence, mc_light, paramcheck
 from . import light_field, ultrasound_field as usfield, us_validation
 from . import electric_field as esfield, es_validation
 from . import anatomy, dose_features, l3bench, l3_validation
 from . import harvest, harvest_validation, l1_clauses, field_import
+from . import absolute_dose, dose_card, exposure, proof, spec_v2, vns
+from . import compliance
+from .paths import resource_dir
+
+
+def _receptor_panel():
+    """延迟导入 pandas 依赖，让核心 CLI 在未装 [atlas] extras 时仍可用。"""
+    try:
+        from . import receptors
+        return receptors
+    except ImportError as exc:  # pragma: no cover - 依赖缺失路径
+        raise SystemExit(
+            "受体面板需要 pandas：pip install \"interface-atlas[atlas]\""
+        ) from exc
+
+
+def _link_mod():
+    try:
+        from . import link
+        return link
+    except ImportError as exc:  # pragma: no cover - 依赖缺失路径
+        raise SystemExit(
+            "交叉核验需要 pandas：pip install \"interface-atlas[atlas]\""
+        ) from exc
 
 
 def _print_rows(rows: list[dict], columns: list[str]) -> None:
@@ -24,6 +48,7 @@ def _print_rows(rows: list[dict], columns: list[str]) -> None:
 
 
 def _receptors(args: argparse.Namespace) -> int:
+    receptors = _receptor_panel()
     if args.rebuild:
         mat = receptors.build_matrix(args.zip)
         path = receptors.save_matrix(mat)
@@ -67,6 +92,7 @@ def _evidence(args: argparse.Namespace) -> int:
 
 
 def _link(args: argparse.Namespace) -> int:
+    link = _link_mod()
     rows = link.crosslink()
     if args.unmatched_only:
         rows = [r for r in rows if not r["status"].startswith("MATCHED")]
@@ -104,7 +130,7 @@ def _paramcheck(args: argparse.Namespace) -> int:
                 print(f"  [{rep.verdict}] {rep.source_id}: {rep.reason}")
         return 0
     if args.json:
-        data = json.loads(Path(args.json).read_text(encoding="utf-8"))
+        data = json.loads(Path(args.json).read_text(encoding="utf-8-sig"))
         report = paramcheck.check(data, source_id=str(data.get("id", "")))
     else:
         payload = {"modality": args.modality}
@@ -142,7 +168,7 @@ def _doseaudit(args: argparse.Namespace) -> int:
             print(f"  {r.completeness_score:.3f}  {r.reproducibility:24} {r.source_id}")
         return 0
     if args.json:
-        data = json.loads(Path(args.json).read_text(encoding="utf-8"))
+        data = json.loads(Path(args.json).read_text(encoding="utf-8-sig"))
         rep = dosimetry.audit(data, source_id=str(data.get("id", "")))
     else:
         if not args.modality:
@@ -500,7 +526,7 @@ def _l3bench(args: argparse.Namespace) -> int:
         if not args.file:
             print("需 --file 提供提交 JSON（case_id -> 各指标数值）")
             return 1
-        subs = json.loads(Path(args.file).read_text(encoding="utf-8"))
+        subs = json.loads(Path(args.file).read_text(encoding="utf-8-sig"))
         r = l3bench.run_benchmark(subs)
         print(f"评测：passed={r['summary']['passed']} failed={r['summary']['failed']} "
               f"insufficient={r['summary']['insufficient_evidence']}")
@@ -526,7 +552,7 @@ def _harvest(args: argparse.Namespace) -> int:
     if not args.input:
         print("需 --input 提供候选 JSON 文件，或用 --validate 跑产线独立验证")
         return 1
-    candidates = json.loads(Path(args.input).read_text(encoding="utf-8"))
+    candidates = json.loads(Path(args.input).read_text(encoding="utf-8-sig"))
     if not isinstance(candidates, list):
         print("候选文件须为 JSON 数组")
         return 1
@@ -564,7 +590,7 @@ def _l1clauses(args: argparse.Namespace) -> int:
         else:
             print(l1_clauses.format_clause(item))
         return 0
-    data = json.loads(l1_clauses.REGISTRY_PATH.read_text(encoding="utf-8"))
+    data = json.loads(l1_clauses.REGISTRY_PATH.read_text(encoding="utf-8-sig"))
     if args.list:
         if args.as_json:
             print(json.dumps(data, ensure_ascii=False, indent=2))
@@ -627,6 +653,112 @@ def _fieldimport(args: argparse.Namespace) -> int:
         return 1
 
 
+def _spec_v2(args: argparse.Namespace) -> int:
+    """剂量报告规范 v2：导出 schema 或校验一份报告。"""
+    if args.schema:
+        print(json.dumps(spec_v2.schema(), ensure_ascii=False, indent=2))
+        return 0
+    if not args.file:
+        print("用法：spec-v2 --schema | --file report.json [--source-id ID] [--as-json]")
+        return 2
+    payload = json.loads(Path(args.file).read_text(encoding="utf-8-sig"))
+    if isinstance(payload, dict) and isinstance(payload.get("report"), dict):
+        payload = payload["report"]
+    res = spec_v2.validate(payload, source_id=args.source_id or "")
+    if args.as_json:
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+    else:
+        print(spec_v2.render(res))
+    return 0 if res.get("ok") else 1
+
+
+def _absolutedose(args: argparse.Namespace) -> int:
+    """绝对光剂量：实测功率 + 光斑 + 深度 → J/cm³ + 95% 区间。"""
+    profile = tuple(float(x) for x in args.profile.split(",")) if args.profile else None
+    res = absolute_dose.absolute_dose(
+        args.power, args.area, args.depth, args.time,
+        tissue=args.tissue, distance_cm=args.distance,
+        divergence_half_angle_deg=args.divergence,
+        measured_power=not args.setpoint, depth_profile_cm=profile,
+    )
+    print(json.dumps(res, ensure_ascii=False, indent=2) if args.as_json else absolute_dose.render(res))
+    return 0
+
+
+def _exposure(args: argparse.Namespace) -> int:
+    """暴露算子：机制假设，不是疗效预测。"""
+    try:
+        params = json.loads(args.params)
+    except json.JSONDecodeError as exc:
+        print(f"--params 需为 JSON：{exc}")
+        return 2
+    try:
+        res = exposure.evaluate(args.operator, params)
+    except ValueError as exc:
+        print(f"参数错误：{exc}")
+        return 2
+    print(json.dumps(res, ensure_ascii=False, indent=2))
+    return 0
+
+
+def _vns(args: argparse.Namespace) -> int:
+    """VNS/ECAP 神经剂量。"""
+    res = vns.neural_dose(
+        args.current, args.pulse_width, electrode_area_cm2=args.area,
+        frequency_hz=args.frequency, target_recruitment=args.target,
+    )
+    if args.curve:
+        currents = [float(x) for x in args.curve.split(",")]
+        res = {"dose": res, "ecap_curve": vns.ecap_curve(
+            currents, args.pulse_width, electrode_area_cm2=args.area)}
+    if args.as_json:
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+    else:
+        print(vns.render(res["dose"] if "dose" in res else res))
+        if args.curve:
+            print("\nECAP 增长曲线：")
+            for row in res["ecap_curve"]:
+                print(f"  {row['current_ma']:.3g} mA → ECAP {row['ecap_norm']:.3f}，"
+                      f"电荷密度 {row['charge_density_uc_cm2']:.2f} µC/cm²")
+    return 0
+
+
+def _dosecard(args: argparse.Namespace) -> int:
+    """生成 Dose Card（Markdown 或自包含 HTML）。"""
+    from . import service
+    if args.input:
+        payload = json.loads(Path(args.input).read_text(encoding="utf-8-sig"))
+    elif args.text:
+        payload = {"text": args.text}
+    else:
+        print("用法：dosecard --text '宣称' | --input payload.json [--html] [--out FILE]")
+        return 2
+    card = service.dose_card(payload)["result"]["card"]
+    doc = dose_card.to_html(card) if args.html else dose_card.to_markdown(card)
+    if args.out:
+        Path(args.out).write_text(doc, encoding="utf-8")
+        print(f"已写入 {args.out}（{len(doc)} 字符）")
+    else:
+        print(doc)
+    return 0
+
+
+def _verify(args: argparse.Namespace) -> int:
+    """离线验证 payload + 证明体。"""
+    payload = json.loads(Path(args.payload).read_text(encoding="utf-8-sig"))
+    doc = json.loads(Path(args.proof).read_text(encoding="utf-8-sig"))
+    res = proof.verify(payload, doc)
+    print(json.dumps(res, ensure_ascii=False, indent=2))
+    return 0 if res.get("ok") else 1
+
+
+def _compliance(args: argparse.Namespace) -> int:
+    """生成 EU AI Act 合规证据包（机器可核查版）。"""
+    doc = compliance.pack()
+    print(json.dumps(doc, ensure_ascii=False, indent=2))
+    return 0 if doc["result"]["all_passed"] else 1
+
+
 def _parse_voxel(text: str | None) -> tuple[float, float, float] | float:
     """把 '0.1,0.2,0.5' 解析成三元组；单值或 None 走默认。"""
     if not text:
@@ -646,7 +778,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     r = sub.add_parser("receptors", help="A1 接收器能力图谱")
     r.add_argument("--rebuild", action="store_true", help="从 HPA zip 重建表达矩阵")
-    r.add_argument("--zip", default=str(receptors.HPA_ZIP), help="HPA tsv.zip 路径")
+    r.add_argument("--zip", default=str(resource_dir("data") / "rna_single_cell_type.tsv.zip"), help="HPA tsv.zip 路径")
     r.add_argument("--top", type=int, default=12, help="显示前 N 行")
     r.add_argument("--gene", help="按基因过滤")
     r.add_argument("--modality", help="按模态关键词过滤")
@@ -833,6 +965,57 @@ def build_parser() -> argparse.ArgumentParser:
     fi.add_argument("--describe", action="store_true", help="只描述导入的场元数据，不抽特征")
     fi.add_argument("--as-json", dest="as_json", action="store_true")
     fi.set_defaults(func=_fieldimport)
+
+    sv = sub.add_parser("spec-v2", help="剂量报告规范 v2：标准对齐校验 / 导出 schema")
+    sv.add_argument("--schema", action="store_true", help="导出 v2 JSON Schema")
+    sv.add_argument("--file", help="报告 JSON 文件")
+    sv.add_argument("--source-id", help="报告标识（默认取 id 字段）")
+    sv.add_argument("--as-json", dest="as_json", action="store_true")
+    sv.set_defaults(func=_spec_v2)
+
+    ad = sub.add_parser("absolutedose", help="绝对光剂量：实测功率 → J/cm³ + 95%% 区间")
+    ad.add_argument("--power", type=float, required=True, help="功率计实测功率 W")
+    ad.add_argument("--area", type=float, required=True, help="光斑面积 cm²")
+    ad.add_argument("--depth", type=float, required=True, help="靶区深度 cm")
+    ad.add_argument("--time", type=float, required=True, help="照射时长 s")
+    ad.add_argument("--tissue", default="muscle_nir", help="组织预设名")
+    ad.add_argument("--distance", type=float, default=0.0, help="施加器-皮肤距离 cm")
+    ad.add_argument("--divergence", type=float, default=0.0, help="光束半发散角 度")
+    ad.add_argument("--setpoint", action="store_true", help="使用设备设定功率（降级为标称剂量）")
+    ad.add_argument("--profile", help="深度剖面，逗号分隔，如 0.1,0.5,1.0")
+    ad.add_argument("--as-json", dest="as_json", action="store_true")
+    ad.set_defaults(func=_absolutedose)
+
+    ex = sub.add_parser("exposure", help="暴露算子：物理剂量 → 细胞暴露（机制假设）")
+    ex.add_argument("--operator", required=True,
+                    choices=["photochemical", "photothermal", "mechanical", "electrical", "receptor"])
+    ex.add_argument("--params", required=True, help="JSON 参数，如 '{\"fluence_j_cm2\":10,\"wavelength_nm\":660,\"mu_a_per_cm\":1}'")
+    ex.set_defaults(func=_exposure)
+
+    vn = sub.add_parser("vns", help="VNS/ECAP 神经剂量：招募 + 治疗窗 + 电荷安全")
+    vn.add_argument("--current", type=float, required=True, help="电流 mA")
+    vn.add_argument("--pulse-width", dest="pulse_width", type=float, required=True, help="脉宽 µs")
+    vn.add_argument("--area", type=float, default=0.10, help="电极面积 cm²（默认 0.10）")
+    vn.add_argument("--frequency", type=float, default=20.0, help="频率 Hz（默认 20）")
+    vn.add_argument("--target", type=float, default=0.5, help="目标 Aβ 招募（0-1，默认 0.5）")
+    vn.add_argument("--curve", help="ECAP 曲线的电流列表，逗号分隔，如 0.1,0.5,1,2")
+    vn.add_argument("--as-json", dest="as_json", action="store_true")
+    vn.set_defaults(func=_vns)
+
+    dc = sub.add_parser("dosecard", help="生成 Dose Card（Markdown / 自包含 HTML）")
+    dc.add_argument("--text", help="一句宣称")
+    dc.add_argument("--input", help="payload JSON 文件（text/report/absolute/vns/exposure）")
+    dc.add_argument("--html", action="store_true", help="输出 HTML 而非 Markdown")
+    dc.add_argument("--out", help="写入文件（默认打印到 stdout）")
+    dc.set_defaults(func=_dosecard)
+
+    vf = sub.add_parser("verify", help="离线验证 payload + 证明体")
+    vf.add_argument("--payload", required=True, help="payload JSON 文件")
+    vf.add_argument("--proof", required=True, help="proof JSON 文件")
+    vf.set_defaults(func=_verify)
+
+    cp = sub.add_parser("compliance", help="生成 EU AI Act 合规证据包（JSON；有 fail 项时退出码为 1）")
+    cp.set_defaults(func=_compliance)
     return p
 
 
