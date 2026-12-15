@@ -18,7 +18,9 @@ import hashlib
 from collections import Counter
 from pathlib import Path
 
-DATA_DIR = Path(__file__).resolve().parents[1] / "data"
+from .paths import resource_dir
+
+DATA_DIR = resource_dir("data")
 EVIDENCE_CSV = DATA_DIR / "evidence_matrix.csv"
 SCHEMA_VERSION = "1.2.0"
 
