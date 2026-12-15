@@ -11,12 +11,12 @@ from __future__ import annotations
 import argparse
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import service
+from . import service, compliance
+from .paths import resource_dir
 
-WEB_DIR = Path(__file__).resolve().parent.parent / "web"
+WEB_DIR = resource_dir("web")
 
 _CONTENT_TYPES = {
     ".html": "text/html; charset=utf-8",
@@ -54,6 +54,27 @@ def route(method: str, path: str, query: dict, body: dict):
     if method == "POST" and path == "/api/report":
         return _json_bytes(service.report(body.get("text", "")))
 
+    # v2 产品层
+    if method == "POST" and path == "/api/spec-v2/validate":
+        return _json_bytes(service.spec_v2_validate(
+            body.get("payload", body), body.get("source_id", "")))
+    if method == "POST" and path == "/api/absolute-dose":
+        return _json_bytes(service.absolute_light_dose(body.get("params", body)))
+    if method == "POST" and path == "/api/exposure":
+        return _json_bytes(service.exposure_operator(
+            body.get("operator", ""), body.get("params", {})))
+    if method == "POST" and path == "/api/vns":
+        return _json_bytes(service.vns_neural_dose(body.get("params", body)))
+    if method == "POST" and path == "/api/dosecard":
+        return _json_bytes(service.dose_card(body))
+    if method == "POST" and path == "/api/dosecard.html":
+        html_doc = service.dose_card_html(body)
+        return 200, html_doc.encode("utf-8"), "text/html; charset=utf-8"
+    if method == "POST" and path == "/api/verify":
+        return _json_bytes(service.verify_proof(body.get("payload", {}), body.get("proof", {})))
+    if method == "POST" and path == "/api/verify-card":
+        return _json_bytes(service.verify_card(body.get("card", {})))
+
     if method == "GET" and path == "/api/evidence":
         q = {k: v[0] for k, v in query.items() if v and v[0]}
         return _json_bytes(service.evidence_query(
@@ -69,11 +90,22 @@ def route(method: str, path: str, query: dict, body: dict):
         return _json_bytes(service.l3_cases())
     if method == "GET" and path == "/api/meta":
         return _json_bytes(service.meta())
+    if method == "GET" and path == "/api/compliance":
+        return _json_bytes(compliance.pack())
+    if method == "GET" and path == "/api/spec-v2":
+        return _json_bytes(service.spec_v2_schema())
+    if method == "GET" and path == "/api/operators":
+        return _json_bytes(service.exposure_operators())
 
     return _json_bytes({"error": f"未知端点 {method} {path}",
                         "endpoints": ["/api/claim", "/api/paramcheck", "/api/doseaudit",
                                       "/api/dosefield", "/api/evidence", "/api/report",
-                                      "/api/headmodels", "/api/l3cases", "/api/meta"]},
+                                      "/api/headmodels", "/api/l3cases", "/api/meta",
+                                      "/api/spec-v2", "/api/spec-v2/validate",
+                                      "/api/absolute-dose", "/api/exposure", "/api/vns",
+                                      "/api/dosecard", "/api/dosecard.html",
+                                      "/api/verify", "/api/verify-card", "/api/operators",
+                                      "/api/compliance"]},
                        status=404)
 
 
