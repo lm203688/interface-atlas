@@ -1,0 +1,153 @@
+{
+  "agent": {
+    "entryPoint": "python -m interface_atlas.mcp_server",
+    "filesystemWrite": false,
+    "multiTenant": false,
+    "name": "interface-atlas",
+    "networkEgress": false,
+    "transport": "stdio（newline-delimited JSON-RPC）",
+    "version": "2.1.0"
+  },
+  "dataSources": [
+    {
+      "entries": 103,
+      "fingerprint": "99b2fdd535ca",
+      "name": "evidence-atlas"
+    },
+    {
+      "name": "l1-clauses",
+      "pinnedRef": "v1.4.0"
+    }
+  ],
+  "format": "AgBOM-lite",
+  "formatVersion": "0.1",
+  "metadata": {
+    "timestamp": "2026-12-16T00:00:00Z",
+    "tools": [
+      {
+        "name": "generate_agbom.py",
+        "vendor": "interface-atlas",
+        "version": "1.0"
+      }
+    ]
+  },
+  "policies": [
+    "read-only：工具只读，无写文件 / shell / 网络出站",
+    "input-keys-whitelisted：全部 inputSchema additionalProperties: false 且服务端执行",
+    "boundary-declared：每个工具描述含能力边界声明",
+    "response-meta：每次响应带版本 + 证据指纹 + 边界声明（EU AI Act Art.50 映射）"
+  ],
+  "serialNumber": "urn:uuid:1fae2e5b-1143-7b50-6b82-fbf5dd54bbf4",
+  "spec": {
+    "purpose": "Agent 级物料清单：工具定义指纹 + 数据源指纹 + 部署策略声明",
+    "references": [
+      "NSA CSI_MCP_SECURITY（2026-05）：工具清单钉住（tool inventory pinning）",
+      "CycloneDX ASBOM 提案（CycloneDX/specification discussion #940，2026-05）",
+      "OWASP Agent Control Standard / AAIF wg-security-and-privacy 草案（2026-11）"
+    ]
+  },
+  "tools": [
+    {
+      "description_sha256": "c3272ff263777c9439c54c86c21824fe5be8bda9025977ddac3e15a3c925a97a",
+      "inputKeysClosed": true,
+      "inputSchema_sha256": "9e8653496a3e72e8fb3bdf0ef1a0a9a7cf3b690a004c912bee1ec31bfb613141",
+      "name": "absolute_dose"
+    },
+    {
+      "description_sha256": "25707c263db901500ae59edede8d6fa4d1e9eb3dacb78e1597756541957ec763",
+      "inputKeysClosed": true,
+      "inputSchema_sha256": "54669b5e6a1bfebb4d15788d41b5cd5fb8e51fc2d982eb2383a42262c748c90a",
+      "name": "atlas_report"
+    },
+    {
+      "description_sha256": "924c914e1682a7e4bea907e07e356bc371f7e609f48ff30a055b101a640a8f8d",
+      "inputKeysClosed": true,
+      "inputSchema_sha256": "3dbb8eb4740f41412fddecaebffe84587d40b33e2ff8bd2dfa7efa2b522dbbdf",
+      "name": "claim_check"
+    },
+    {
+      "description_sha256": "fdfc8979950152bd7b8759c4801015c9c6291a38bfdf13e0b3b76d8db1136940",
+      "inputKeysClosed": true,
+      "inputSchema_sha256": "99334726611ccf58a148b0814696bfa6fe08c1b2d027e946beccf5a74331c9aa",
+      "name": "compliance_pack"
+    },
+    {
+      "description_sha256": "b48d6a937ab3973448f7c80fe01927f7fc80d322a87b0d7268b0bd9a3c39a7c3",
+      "inputKeysClosed": true,
+      "inputSchema_sha256": "714df6e80a9d14832cb27b950a62b21073aabee560c34c3503632004a7d781d3",
+      "name": "dose_audit"
+    },
+    {
+      "description_sha256": "4b1e7c9f74885e601a8d62be1235bcda30b368569ea6649d79f5a23333552374",
+      "inputKeysClosed": true,
+      "inputSchema_sha256": "b60e7acdab837cfaf15ff19fded8fa584a2ccc2e1beced4fe8ae5f9d5bbb8356",
+      "name": "dose_card"
+    },
+    {
+      "description_sha256": "f625b3a5465dfcc42ccba15853843be1dda0356b9c1dea9f49e627b271ea346f",
+      "inputKeysClosed": true,
+      "inputSchema_sha256": "6596fd97181027f3bada46e2f2e9ce95460f0ad0e1f83c8db782d2c6e47490bf",
+      "name": "dose_field"
+    },
+    {
+      "description_sha256": "709e46630d8e2aebc6dbe15c68e99f4920319c27ca3e69343006b7d2cb3cf2f6",
+      "inputKeysClosed": true,
+      "inputSchema_sha256": "14bb5dc23fa813872feb5401525a32d46e015021c99d09c005eb5f954a64309c",
+      "name": "evidence_query"
+    },
+    {
+      "description_sha256": "ca5c6c27d3783d7f5b2f8e41f81402f792cb4d17900242dc90a006c2b151fcd8",
+      "inputKeysClosed": true,
+      "inputSchema_sha256": "1c9c07550989cdbe38cf6df8e699793c07d6e3cd1d82f03fb21bb53165579da7",
+      "name": "exposure_operator"
+    },
+    {
+      "description_sha256": "fed9507d6d463e3ba27b9e37b939a975cc49f11919669442e659d3e6e7e276e8",
+      "inputKeysClosed": true,
+      "inputSchema_sha256": "4b7a2e14fc92883779c68c3822c1b992f1f0220c3cd472167fe8d6f08b646b29",
+      "name": "headmodel_license"
+    },
+    {
+      "description_sha256": "3eb8d52366e055bd03fb729c9b02466ed44713d4741f9f41fffa1522545cc9a1",
+      "inputKeysClosed": true,
+      "inputSchema_sha256": "99334726611ccf58a148b0814696bfa6fe08c1b2d027e946beccf5a74331c9aa",
+      "name": "headmodel_list"
+    },
+    {
+      "description_sha256": "52c43d26a2345aaf0a4d7faf3fb5c40d558d1c97fd62fb13adc16c4b8f55ba6f",
+      "inputKeysClosed": true,
+      "inputSchema_sha256": "5605794ac96ba6e9a472b1f1de47e9af469bad8bc4a09f6e32dd2abfa3c161e5",
+      "name": "headmodel_sample"
+    },
+    {
+      "description_sha256": "7e828f6d4017ab802650ab87c7e239677db0466a28f5d891323bce93a86eca8d",
+      "inputKeysClosed": true,
+      "inputSchema_sha256": "99334726611ccf58a148b0814696bfa6fe08c1b2d027e946beccf5a74331c9aa",
+      "name": "l3_cases"
+    },
+    {
+      "description_sha256": "ccaea20e223517c8138e019f60096895790ec0a35ca8fc48f53de290d6887136",
+      "inputKeysClosed": true,
+      "inputSchema_sha256": "f058fdf426e565372bab93a8d7ca2aa9ba8053d0b71c7e0fb9dd2abe5490355e",
+      "name": "paramcheck"
+    },
+    {
+      "description_sha256": "3b2e0f2138f953f7d109da7d21c909a465dedbfdb87d60559982d444d5f779b1",
+      "inputKeysClosed": true,
+      "inputSchema_sha256": "79f124268f5acd851df932f74f99de8367be5693c4a4e738c93eafea86683868",
+      "name": "spec_v2_validate"
+    },
+    {
+      "description_sha256": "3f4a37eba8d64288fc59a65a7be9d109f591a1c4a4ac9aa894805a3d315bf459",
+      "inputKeysClosed": true,
+      "inputSchema_sha256": "ef63bb2b7e4bce7a4e42cceda631a3301e9db77aa25c08ed04061db224a5063b",
+      "name": "verify_proof"
+    },
+    {
+      "description_sha256": "3b26f68fb6b3746eda4e7ba9a114ca53e08cd36ee7abedb6baee1f48fe482204",
+      "inputKeysClosed": true,
+      "inputSchema_sha256": "4d05eef1eaa2ebbbafe436d15fe0032085270d5e1f038e654c1f39e2c72c0e91",
+      "name": "vns_neural_dose"
+    }
+  ]
+}
