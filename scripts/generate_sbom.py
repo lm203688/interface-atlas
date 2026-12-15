@@ -30,8 +30,12 @@ FALLBACK_TIMESTAMP = "2026-11-20T00:00:00Z"
 # 用途说明来自源码实读（见 SECURITY.md §4），不是从包名猜测。
 USAGE = {
     "numpy": "L2 数值引擎：光 MC 金标准、电场球谐求解、剂量场运算",
-    "pandas": "受体表达面板：CSV 读取",
-    "matplotlib": "受体热图生成（可选绘图）",
+    "pandas": "受体表达面板：CSV 读取（[atlas] extras）",
+    "matplotlib": "受体热图生成（[atlas] extras，可选绘图）",
+    "cryptography": "Ed25519 证明签名（proof.py 延迟 import；未安装时回退 HMAC-SHA256）",
+    "pytest": "测试运行器（[test]/[dev] extras）",
+    "build": "构建 wheel/sdist（[dev] extras）",
+    "twine": "发布校验与上传（[dev] extras）",
 }
 MAIN_CHAIN = {"numpy"}
 
@@ -42,6 +46,40 @@ def _dependencies(text: str) -> list[str]:
     if not m:
         return []
     return [s.strip().strip("'\"") for s in m.group(1).split(",") if s.strip()]
+
+
+def _optional_dependencies(text: str) -> list[str]:
+    """从 [project.optional-dependencies] 抽取可选运行时依赖（跨 extras 去重）。"""
+    m = re.search(r"^\[project\.optional-dependencies\](.*?)(?=^\[|\Z)", text, re.M | re.S)
+    if not m:
+        return []
+    specs: list[str] = []
+    for line in m.group(1).splitlines():
+        if "=" not in line:
+            continue
+        rhs = line.split("=", 1)[1]
+        specs.extend(re.findall(r"[\"']([^\"']+)[\"']", rhs))
+    return specs
+
+
+def _component(spec: str, *, scope: str) -> dict | None:
+    m = re.match(r"^([A-Za-z0-9_.-]+)\s*(.*)$", spec)
+    if not m:
+        return None
+    pkg, constraint = m.group(1), m.group(2).strip()
+    return {
+        "type": "library",
+        "name": pkg,
+        "bom-ref": f"pkg:pypi/{pkg}@{constraint}" if constraint else f"pkg:pypi/{pkg}",
+        "purl": f"pkg:pypi/{pkg}@{constraint}" if constraint else f"pkg:pypi/{pkg}",
+        "scope": scope,
+        "properties": [
+            {"name": "interface-atlas:usage", "value": USAGE.get(pkg, "声明于 pyproject.toml")},
+            {"name": "interface-atlas:main-verdict-chain",
+             "value": "true" if pkg in MAIN_CHAIN else "false"},
+            {"name": "interface-atlas:license-verification", "value": "pending-upstream-check"},
+        ],
+    }
 
 
 def _field(text: str, key: str) -> str:
@@ -57,37 +95,29 @@ def build_bom() -> dict:
 
     components = []
     for spec in deps:
-        m = re.match(r"^([A-Za-z0-9_.-]+)\s*(.*)$", spec)
-        if not m:
-            continue
-        pkg, constraint = m.group(1), m.group(2).strip()
-        components.append({
-            "type": "library",
-            "name": pkg,
-            "bom-ref": f"pkg:pypi/{pkg}@{constraint}" if constraint else f"pkg:pypi/{pkg}",
-            "purl": f"pkg:pypi/{pkg}@{constraint}" if constraint else f"pkg:pypi/{pkg}",
-            "scope": "required",
-            "properties": [
-                {"name": "interface-atlas:usage", "value": USAGE.get(pkg, "声明于 pyproject.toml")},
-                {"name": "interface-atlas:main-verdict-chain",
-                 "value": "true" if pkg in MAIN_CHAIN else "false"},
-                {"name": "interface-atlas:license-verification", "value": "pending-upstream-check"},
-            ],
-        })
+        comp = _component(spec, scope="required")
+        if comp:
+            components.append(comp)
 
-    # 可选延迟依赖：未列入 [project].dependencies，但代码有延迟 import。
-    components.append({
-        "type": "library",
-        "name": "nibabel",
-        "bom-ref": "pkg:pypi/nibabel",
-        "purl": "pkg:pypi/nibabel",
-        "scope": "optional",
-        "properties": [
-            {"name": "interface-atlas:usage", "value": "NIfTI 体模导入（anatomy.py 延迟 import）"},
-            {"name": "interface-atlas:main-verdict-chain", "value": "false"},
-            {"name": "interface-atlas:license-verification", "value": "pending-upstream-check"},
-        ],
-    })
+    seen = {c["name"] for c in components}
+    for spec in _optional_dependencies(text):
+        comp = _component(spec, scope="optional")
+        if comp and comp["name"] not in seen:
+            seen.add(comp["name"])
+            components.append(comp)
+
+    # 可选延迟依赖：未列入 pyproject 依赖，但代码有延迟 import。
+    if "nibabel" not in seen:
+        comp = _component("nibabel", scope="optional")
+        comp["properties"][0]["value"] = "NIfTI 体模导入（anatomy.py 延迟 import）"
+        components.append(comp)
+        seen.add("nibabel")
+    if "cryptography" not in seen:
+        comp = _component("cryptography", scope="optional")
+        comp["properties"][0]["value"] = (
+            "Ed25519 证明签名（proof.py 延迟 import；未安装时回退 HMAC-SHA256）"
+        )
+        components.append(comp)
 
     body = {
         "bomFormat": "CycloneDX",
@@ -105,7 +135,7 @@ def build_bom() -> dict:
                 "properties": [
                     {"name": "interface-atlas:verdict-core-third-party-deps", "value": "0"},
                     {"name": "interface-atlas:note",
-                     "value": "判定内核与三入口零第三方依赖；完整包依赖见 components。"},
+                     "value": "判定内核零第三方依赖；numpy 为必需数值引擎，pandas/matplotlib 等按 extras 安装，完整清单见 components。"},
                 ],
             },
         },
