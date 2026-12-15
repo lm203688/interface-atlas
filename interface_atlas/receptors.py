@@ -22,7 +22,9 @@ from pathlib import Path
 
 import pandas as pd
 
-DATA_DIR = Path(__file__).resolve().parents[1] / "data"
+from .paths import resource_dir
+
+DATA_DIR = resource_dir("data")
 HPA_ZIP = DATA_DIR / "rna_single_cell_type.tsv.zip"
 MATRIX_CSV = DATA_DIR / "receptor_expression.csv"
 
