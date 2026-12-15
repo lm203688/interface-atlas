@@ -19,7 +19,7 @@ import json
 import sys
 import traceback
 
-from . import service
+from . import compliance, service
 
 PROTOCOL_VERSION = "2025-11-25"
 
@@ -81,17 +81,16 @@ _TOOLS: list[dict] = [
         ),
         "inputSchema": {
             "type": "object",
-            "properties": {
-                "modality": {"type": "string", "enum": ["light", "ultrasound", "electric"]},
-                "params": {"type": "object", "description": "如 {'preset':'muscle_nir','target_depth_cm':1.0}"},
-            },
+            "properties": {"modality": {"type": "string", "enum": ["light", "ultrasound", "electric", "vns"]},
+                "params": {"type": "object", "description": "如 {'preset':'muscle_nir','target_depth_cm':1.0}"}},
             "required": ["modality", "params"],
         },
     },
     {
         "name": "evidence_query",
         "description": "查询物理干预证据库（103 条，A/B/C/D 分级，来源经 CrossRef/NCBI 核验）。"
-                       "支持模态/基因/细胞/等级/人体证据/关键词过滤；只读，单次返回上限 500 条。",
+                       "支持模态/基因/细胞/等级/人体证据/关键词过滤；只读，单次返回上限 500 条。"
+                       "仅检索已有证据，不生成新证据、不联网补库。",
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -148,6 +147,100 @@ _TOOLS: list[dict] = [
             "required": ["text"],
         },
     },
+    {
+        "name": "spec_v2_validate",
+        "description": "按剂量报告规范 v2 校验一份报告：v1 四层完整性 + v2 标准对齐"
+                       "（ITRUSST 超声 / WALT 光 / Shannon 电荷），输出按标准分组的缺失字段。"
+                       "社区草案，非监管结论；缺失字段表示报告不足，不表示疗效无效。",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "payload": {"type": "object", "description": "含 modality 的报告字段"},
+                "source_id": {"type": "string"},
+            },
+            "required": ["payload"],
+        },
+    },
+    {
+        "name": "absolute_dose",
+        "description": "绝对光剂量：功率计实测功率 + 光斑面积 + 靶区深度 → 绝对吸收能量密度"
+                       "（J/cm³）与 95% 区间（含 P1 模型系统偏差）。没有实测功率时降级为标称值；"
+                       "非临床处方，未做体模标定。",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "params": {"type": "object", "description": "power_w / beam_area_cm2 / depth_cm / exposure_time_s 等"},
+            },
+            "required": ["params"],
+        },
+    },
+    {
+        "name": "exposure_operator",
+        "description": "暴露算子：物理剂量 → 细胞暴露（光化学/光热/机械/电/受体占据）。"
+                       "输出为机制假设与可检验中间量，非疗效预测；阈值需实验标定。",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "operator": {"type": "string", "enum": ["photochemical", "photothermal", "mechanical", "electrical", "receptor"]},
+                "params": {"type": "object"},
+            },
+            "required": ["operator", "params"],
+        },
+    },
+    {
+        "name": "vns_neural_dose",
+        "description": "VNS/ECAP 神经剂量：电流/脉宽/电极面积 → 纤维招募、归一化 ECAP、"
+                       "治疗窗与 Shannon 电荷安全。纤维阈值为文献近似，绝对 ECAP 不可信；"
+                       "非临床处方，不可用于临床决策。",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "params": {"type": "object", "description": "current_ma / pulse_width_us / electrode_area_cm2 等"},
+            },
+            "required": ["params"],
+        },
+    },
+    {
+        "name": "dose_card",
+        "description": "生成一页 Dose Card：宣称判定 + 证据 + 剂量 + 报告缺口 + 可验证指纹。"
+                       "输出 JSON 与 Markdown；非医疗建议、非监管结论、非投资建议。",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "text": {"type": "string"},
+                "report": {"type": "object"},
+                "absolute": {"type": "object"},
+                "vns": {"type": "object"},
+                "exposure": {"type": "object"},
+                "generated_utc": {"type": "string"},
+            },
+            "required": ["text"],
+        },
+    },
+    {
+        "name": "verify_proof",
+        "description": "离线验证 payload + 证明体：内容哈希与签名是否匹配。"
+                       "只证明输出未被篡改，非时间戳、非法律证据；不替代第三方审计。",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "payload": {"type": "object"},
+                "proof": {"type": "object"},
+            },
+            "required": ["payload", "proof"],
+        },
+    },
+    {
+        "name": "compliance_pack",
+        "description": "生成 EU AI Act 合规证据包：Art.4/5/50 静态映射 + 可执行自检"
+                       "（响应 meta 完整性、边界声明、schema 闭合、工具清单指纹钉住、"
+                       "SBOM 版本一致）。工程自查、非合规认证，不构成法律意见；"
+                       "正式结论须法务复核。",
+        "inputSchema": {
+            "type": "object",
+            "properties": {},
+        },
+    },
 ]
 
 # 统一拒绝未知键：声明在 schema，执行在 _validate_args（不是只写在文档里）。
@@ -190,6 +283,13 @@ _DISPATCH = {
         a["name"], commercial=bool(a.get("commercial", False))),
     "l3_cases": lambda a: service.l3_cases(),
     "atlas_report": lambda a: service.report(a["text"]),
+    "spec_v2_validate": lambda a: service.spec_v2_validate(a["payload"], a.get("source_id", "")),
+    "absolute_dose": lambda a: service.absolute_light_dose(a["params"]),
+    "exposure_operator": lambda a: service.exposure_operator(a["operator"], a["params"]),
+    "vns_neural_dose": lambda a: service.vns_neural_dose(a["params"]),
+    "dose_card": lambda a: service.dose_card(a),
+    "verify_proof": lambda a: service.verify_proof(a["payload"], a["proof"]),
+    "compliance_pack": lambda a: compliance.pack(),
 }
 
 
