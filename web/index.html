@@ -1,263 +1,731 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>interface-atlas · 物理干预剂量学工作台</title>
+<title>interface-atlas · 物理干预剂量工作台</title>
 <style>
-  :root {
-    --primary: #16365C; --primary-mid: #4A6E96; --primary-light: #E8EEF5;
-    --accent: #B07C1F; --red: #A33A2A; --green: #2E6B4F;
-    --text: #1F2937; --gray: #5B6672; --line: #D6DDE5;
-  }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: "MiSans", "Microsoft YaHei", sans-serif; color: var(--text); background: #F7F9FB; }
-  header { background: var(--primary); color: #fff; padding: 20px 32px; }
-  header h1 { font-size: 20px; font-weight: 700; letter-spacing: 1px; }
-  header p { font-size: 12px; color: #9FB4CC; margin-top: 6px; line-height: 1.6; }
-  header .meta { font-size: 11px; color: #7E97B5; margin-top: 4px; }
-  main { max-width: 1080px; margin: 0 auto; padding: 24px 32px 48px; }
-  nav { display: flex; gap: 4px; border-bottom: 2px solid var(--line); margin-bottom: 20px; flex-wrap: wrap; }
-  nav button {
-    border: none; background: none; padding: 10px 16px; font-size: 14px; cursor: pointer;
-    color: var(--gray); border-bottom: 3px solid transparent; margin-bottom: -2px; font-family: inherit;
-  }
-  nav button.active { color: var(--primary); font-weight: 700; border-bottom-color: var(--primary); }
-  section { display: none; }
-  section.active { display: block; }
-  .panel { background: #fff; border: 1px solid var(--line); padding: 20px; margin-bottom: 16px; }
-  label { display: block; font-size: 13px; color: var(--gray); margin: 10px 0 4px; }
-  input[type=text], textarea, select {
-    width: 100%; padding: 9px 10px; border: 1px solid var(--line); font-size: 14px;
-    font-family: inherit; border-radius: 2px;
-  }
-  textarea { min-height: 64px; resize: vertical; }
-  .row { display: flex; gap: 12px; }
-  .row > div { flex: 1; }
-  button.go {
-    background: var(--primary); color: #fff; border: none; padding: 10px 28px;
-    font-size: 14px; cursor: pointer; margin-top: 14px; border-radius: 2px; font-family: inherit;
-  }
-  button.go:hover { background: var(--primary-mid); }
-  .out { background: #FBFCFE; border: 1px solid var(--line); padding: 16px; font-size: 13px;
-         white-space: pre-wrap; word-break: break-all; max-height: 480px; overflow: auto; line-height: 1.55; }
-  .verdict { font-size: 22px; font-weight: 800; padding: 10px 16px; display: inline-block; margin-bottom: 10px; }
-  .v-SUPPORTED { color: #fff; background: var(--green); }
-  .v-REFUTED { color: #fff; background: var(--red); }
-  .v-EXCEEDED { color: #fff; background: var(--accent); }
-  .v-NO_EVIDENCE { color: #fff; background: var(--gray); }
-  .hint { font-size: 12px; color: var(--gray); line-height: 1.6; margin-top: 8px; }
-  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-  th { background: var(--primary); color: #fff; padding: 7px 8px; text-align: left; font-weight: 600; }
-  td { padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  footer { max-width: 1080px; margin: 0 auto; padding: 0 32px 32px; font-size: 11px; color: var(--gray); line-height: 1.7; }
-  .err { color: var(--red); }
+:root{
+  --ink:#12202b; --muted:#5f6f7e; --line:#dce4ec; --bg:#f3f6f9;
+  --card:#ffffff; --accent:#0b6b5e; --accent-2:#0f4c5c;
+  --warn:#a86300; --bad:#a12b2b; --good:#0b6b5e; --radius:14px;
+  --shadow:0 10px 34px rgba(16,32,48,.08);
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;background:var(--bg);color:var(--ink);
+  font:14.5px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans SC","PingFang SC",sans-serif;
+}
+a{color:var(--accent)}
+button{font:inherit;cursor:pointer}
+code,pre{font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace}
+.top{
+  display:flex;align-items:center;gap:16px;padding:12px 22px;
+  background:linear-gradient(120deg,#0b6b5e,#0f4c5c);color:#fff;
+  position:sticky;top:0;z-index:20;
+}
+.brand{display:flex;align-items:baseline;gap:10px;font-weight:700;letter-spacing:.02em}
+.brand small{font-weight:500;opacity:.78;font-size:12px;letter-spacing:.04em}
+.top .spacer{flex:1}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;
+  background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.2);font-size:12px}
+.dot{width:7px;height:7px;border-radius:50%;background:#7fe3c8;display:inline-block}
+.shell{display:grid;grid-template-columns:250px minmax(0,1fr);gap:20px;max-width:1440px;margin:20px auto;padding:0 20px}
+.rail{position:sticky;top:78px;align-self:start;display:flex;flex-direction:column;gap:12px}
+.rail-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+.steps{padding:10px}
+.step{
+  display:flex;gap:10px;align-items:flex-start;padding:10px;border-radius:10px;
+  color:var(--muted);cursor:pointer;border:1px solid transparent;width:100%;text-align:left;background:none
+}
+.step:hover{background:#f4f8fa}
+.step.active{background:#e9f4f1;border-color:#cfe7e0;color:var(--ink)}
+.step .num{
+  width:22px;height:22px;border-radius:50%;display:grid;place-items:center;
+  background:#e5ecf2;color:#405366;font-size:12px;font-weight:700;flex:none
+}
+.step.active .num{background:var(--accent);color:#fff}
+.step b{display:block;font-size:13.5px;font-weight:600}
+.step span{font-size:12px;color:var(--muted)}
+.case{padding:14px}
+.case h3{margin:0 0 10px;font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--accent)}
+.case .row{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px dashed var(--line);font-size:12.5px}
+.case .row:last-child{border-bottom:none}
+.case .row span{color:var(--muted)}
+.case .val{font-weight:600;text-align:right;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+main{min-width:0;display:flex;flex-direction:column;gap:16px;padding-bottom:40px}
+.panel{display:none}
+.panel.active{display:flex;flex-direction:column;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
+.card-h{display:flex;align-items:center;gap:12px;padding:15px 18px;border-bottom:1px solid var(--line)}
+.card-h h2{margin:0;font-size:15px;letter-spacing:.01em}
+.card-h .hint{margin-left:auto;color:var(--muted);font-size:12px}
+.card-b{padding:18px}
+.grid{display:grid;gap:14px}
+.grid.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.grid.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+label.f{display:block;font-size:12px;color:var(--muted);margin-bottom:5px}
+input,select,textarea{
+  width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:9px;
+  background:#fbfcfd;color:var(--ink);font:inherit;outline:none
+}
+input:focus,select:focus,textarea:focus{border-color:#8fc6b9;box-shadow:0 0 0 3px rgba(11,107,94,.1)}
+textarea{resize:vertical;min-height:84px}
+.btn{
+  display:inline-flex;align-items:center;gap:7px;padding:9px 15px;border-radius:9px;
+  border:1px solid var(--accent);background:var(--accent);color:#fff;font-weight:600;font-size:13px
+}
+.btn:hover{filter:brightness(1.06)}
+.btn.ghost{background:#fff;color:var(--accent)}
+.btn.ghost:hover{background:#f0f8f6}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.btn-row{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+.chips{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+.chip{padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:#fff;font-size:12px;color:#3f5363}
+.chip:hover{border-color:#9ccfc3;background:#f2faf8}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700}
+.badge.ok{background:#e6f5f0;color:var(--good)}
+.badge.warn{background:#fdf1de;color:var(--warn)}
+.badge.bad{background:#fbe9e9;color:var(--bad)}
+.badge.neutral{background:#eef2f6;color:#42566a}
+.big-verdict{font-size:26px;font-weight:800;letter-spacing:.02em;margin:6px 0 2px}
+.muted{color:var(--muted)}
+.small{font-size:12px}
+.mono{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+.kv{display:grid;grid-template-columns:minmax(120px,180px) minmax(0,1fr);gap:8px 16px}
+.kv dt{color:var(--muted);font-size:12.5px}
+.kv dd{margin:0;font-weight:600;word-break:break-word}
+.bar{height:8px;border-radius:999px;background:#e8eef4;overflow:hidden}
+.bar > i{display:block;height:100%;background:linear-gradient(90deg,#0b6b5e,#42b39f);border-radius:999px}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{text-align:left;padding:8px 9px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600;background:#f7fafc;position:sticky;top:0}
+tbody tr:hover{background:#f8fbfd}
+.scroll{max-height:360px;overflow:auto;border:1px solid var(--line);border-radius:10px}
+pre.out{
+  margin:0;padding:14px;background:#0f1b24;color:#d7e6ef;border-radius:10px;
+  max-height:420px;overflow:auto;font-size:12px;line-height:1.6;white-space:pre-wrap;word-break:break-word
+}
+.note{padding:11px 13px;border-radius:10px;background:#fbf6e9;border:1px solid #efe0b8;font-size:12.5px;color:#6a541f}
+.note.blue{background:#eef6fb;border-color:#cfe4f1;color:#2d536b}
+.note.bad{background:#fbefef;border-color:#f0cccc;color:#7b2a2a}
+.toast{
+  position:fixed;right:20px;bottom:20px;max-width:360px;padding:12px 15px;border-radius:11px;
+  background:#12202b;color:#fff;box-shadow:0 12px 30px rgba(0,0,0,.22);font-size:13px;
+  opacity:0;transform:translateY(8px);transition:.2s;pointer-events:none;z-index:50
+}
+.toast.show{opacity:1;transform:none}
+.toast.err{background:#7b2a2a}
+.split{display:grid;grid-template-columns:1.1fr .9fr;gap:16px}
+.metric{background:#f8fbfd;border:1px solid var(--line);border-radius:12px;padding:12px}
+.metric .t{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.metric .v{font-size:20px;font-weight:800;margin-top:3px}
+.metric .s{font-size:11.5px;color:var(--muted)}
+.rec-row{display:grid;grid-template-columns:90px 1fr 52px;gap:10px;align-items:center;margin:7px 0;font-size:12.5px}
+.rec-row .bar{height:10px}
+.rec-row b{font-weight:600}
+svg.chart{width:100%;height:220px;display:block}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--muted);margin-top:6px}
+.legend i{width:10px;height:10px;border-radius:3px;display:inline-block;margin-right:5px}
+.status{font-size:11.5px;font-weight:700;padding:2px 7px;border-radius:999px}
+.status.PRESENT{background:#e6f5f0;color:#0b6b5e}
+.status.NO_UNIT{background:#fdf1de;color:#8a5400}
+.status.RELATIVE{background:#fdf1de;color:#8a5400}
+.status.MISSING{background:#fbe9e9;color:#9c2b2b}
+@media (max-width:1080px){.shell{grid-template-columns:1fr}.rail{position:static;flex-direction:row;flex-wrap:wrap}.rail-card{flex:1 1 260px}.split,.grid.two,.grid.three{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
-<header>
-  <h1>interface-atlas · 物理干预剂量学工作台</h1>
-  <p>宣称判定 → 证据锚定 → 剂量完整性 → 靶区剂量 → 基准口径，五步旅程一站跑通</p>
-  <div class="meta" id="meta">正在连接服务…</div>
+<header class="top">
+  <div class="brand">interface-atlas <small>物理干预剂量工作台 · v2</small></div>
+  <div class="spacer"></div>
+  <span class="pill"><span class="dot"></span><span id="meta-version">加载中…</span></span>
+  <span class="pill" id="meta-evidence">证据库 —</span>
+  <span class="pill">仅 127.0.0.1</span>
 </header>
-<main>
-  <nav id="tabs">
-    <button data-tab="claim" class="active">① 宣称判定</button>
-    <button data-tab="evidence">② 证据库</button>
-    <button data-tab="paramcheck">③ 参数预检</button>
-    <button data-tab="doseaudit">④ 剂量审计</button>
-    <button data-tab="dosefield">⑤ 剂量场</button>
-    <button data-tab="l3">⑥ L3 基准</button>
-  </nav>
 
-  <section id="tab-claim" class="active">
-    <div class="panel">
-      <label>一句宣称（例：红光面板能抗衰老延寿 / 植入式迷走刺激能治疗类风湿关节炎 / 特定频率电磁波修复细胞）</label>
-      <textarea id="claim-text">红光面板能抗衰老延寿</textarea>
-      <button class="go" onclick="doClaim()">判定</button>
-      <p class="hint">四级判定：SUPPORTED 支持 / REFUTED 反驳 / EXCEEDED 超出证据 / NO_EVIDENCE 无证据。每条判定带命中证据 ID、推翻条件与证据库指纹。</p>
+<div class="shell">
+  <aside class="rail">
+    <div class="rail-card steps" id="steps">
+      <button class="step active" data-step="claim"><span class="num">1</span><span><b>宣称判定</b><span>ClaimCheck 四级判定</span></span></button>
+      <button class="step" data-step="protocol"><span class="num">2</span><span><b>协议校验</b><span>v1 四层 + v2 标准对齐</span></span></button>
+      <button class="step" data-step="dose"><span class="num">3</span><span><b>剂量计算</b><span>绝对光剂量 / VNS</span></span></button>
+      <button class="step" data-step="exposure"><span class="num">4</span><span><b>暴露算子</b><span>机制假设，非疗效</span></span></button>
+      <button class="step" data-step="evidence"><span class="num">5</span><span><b>证据检索</b><span>103 条，A/B/C 分级</span></span></button>
+      <button class="step" data-step="export"><span class="num">6</span><span><b>导出 Dose Card</b><span>哈希 + 签名</span></span></button>
     </div>
-    <div class="out" id="claim-out">结果将显示在这里。</div>
-  </section>
+    <div class="rail-card case">
+      <h3>当前 Case</h3>
+      <div class="row"><span>宣称判定</span><span class="val" id="case-verdict">—</span></div>
+      <div class="row"><span>协议覆盖率</span><span class="val" id="case-coverage">—</span></div>
+      <div class="row"><span>绝对剂量</span><span class="val" id="case-dose">—</span></div>
+      <div class="row"><span>VNS 治疗窗</span><span class="val" id="case-vns">—</span></div>
+      <div class="row"><span>Dose Card</span><span class="val" id="case-card">未生成</span></div>
+    </div>
+    <div class="rail-card case">
+      <h3>边界</h3>
+      <p class="small muted" style="margin:0">
+        科研降阶模型与社区草案规范，非临床处方、非监管结论、不构成医疗建议。
+        剂量场≠疗效；证据等级≠疗效；缺失字段≠无效。
+      </p>
+    </div>
+  </aside>
 
-  <section id="tab-evidence">
-    <div class="panel">
-      <div class="row">
-        <div><label>模态</label><select id="ev-modality"><option value="">全部</option>
-          <option>photobiomodulation</option><option>vagus</option>
-          <option>focused ultrasound</option><option>mechanical</option><option>metabolic</option></select></div>
-        <div><label>最低等级</label><select id="ev-grade"><option value="">全部</option><option>A</option><option>B</option><option>C</option></select></div>
-        <div><label>关键词</label><input type="text" id="ev-keyword" placeholder="如 rheumatoid / GLP-1"></div>
+  <main>
+    <!-- 1 CLAIM -->
+    <section class="panel active" id="panel-claim">
+      <div class="card">
+        <div class="card-h"><h2>1 · 宣称判定</h2><span class="hint">可证伪 · 带证据 ID 与推翻条件</span></div>
+        <div class="card-b">
+          <label class="f" for="claim-text">一句可检验的宣称（干预方式 + 生物终点）</label>
+          <textarea id="claim-text" placeholder="例如：红光面板能抗衰老">红光面板能抗衰老</textarea>
+          <div class="chips">
+            <button class="chip" data-claim="红光面板能抗衰老">红光面板能抗衰老</button>
+            <button class="chip" data-claim="植入式迷走刺激能治疗类风湿关节炎">植入式 VNS 治疗类风湿关节炎</button>
+            <button class="chip" data-claim="660nm 红光可以改善皮肤胶原密度">660nm 红光改善胶原密度</button>
+            <button class="chip" data-claim="低强度聚焦超声可以治疗阿尔茨海默病">tFUS 治疗阿尔茨海默病</button>
+          </div>
+          <div class="btn-row" style="margin-top:14px">
+            <button class="btn" id="btn-claim">运行 ClaimCheck</button>
+            <button class="btn ghost" id="btn-claim-next">判定并继续 →</button>
+          </div>
+          <div id="claim-result" style="margin-top:18px"></div>
+        </div>
       </div>
-      <button class="go" onclick="doEvidence()">查询</button>
-    </div>
-    <div class="out" id="ev-out">结果将显示在这里。</div>
-  </section>
-
-  <section id="tab-paramcheck">
-    <div class="panel">
-      <label>模态</label>
-      <select id="pc-modality">
-        <option value="photobiomodulation">光生物调节 photobiomodulation</option>
-        <option value="focused ultrasound">聚焦超声 focused ultrasound</option>
-        <option value="vagus nerve stimulation">迷走刺激 vagus nerve stimulation</option>
-        <option value="mechanical loading">机械载荷 mechanical loading</option>
-      </select>
-      <label>参数（每行一个 key=value）</label>
-      <textarea id="pc-params">wavelength=660nm
-power_density=25mW/cm2
-fluence=6J/cm2
-exposure_time=240s</textarea>
-      <button class="go" onclick="doParamcheck()">预检</button>
-      <p class="hint">五级判决：COMPLETE / PARTIAL / INSUFFICIENT / OUT_OF_WINDOW（越硬阈值）/ NO_EVIDENCE。</p>
-    </div>
-    <div class="out" id="pc-out">结果将显示在这里。</div>
-  </section>
-
-  <section id="tab-doseaudit">
-    <div class="panel">
-      <label>剂量报告字段（每行一个 key=value，将按规范 v1 四层本体审计）</label>
-      <textarea id="da-params">wavelength=660nm
-power_density=25mW/cm2
-fluence=6J/cm2
-exposure_time=240s
-applicator_distance=2cm
-applicator_angle=90deg</textarea>
-      <button class="go" onclick="doDoseaudit()">审计</button>
-      <p class="hint">输出 completeness_score 与可复现性四档：not_reproducible → underdetermined → reproducible_with_model → reproducible_from_report。</p>
-    </div>
-    <div class="out" id="da-out">结果将显示在这里。</div>
-  </section>
-
-  <section id="tab-dosefield">
-    <div class="panel">
-      <div class="row">
-        <div><label>模态</label><select id="df-modality" onchange="dfHint()">
-          <option value="light">光 P1 扩散</option>
-          <option value="ultrasound">超声聚焦 + 颅骨</option>
-          <option value="electric">电场四层球谐</option></select></div>
-        <div><label>预设</label><select id="df-preset"></select></div>
-        <div><label>靶区深度 cm</label><input type="text" id="df-depth" value="1.0"></div>
+      <div class="card">
+        <div class="card-h"><h2>快速旅程</h2><span class="hint">一次请求跑通「宣称 → 证据」</span></div>
+        <div class="card-b">
+          <div class="btn-row">
+            <button class="btn ghost" id="btn-journey">Atlas Report</button>
+            <span class="small muted">适合首次使用者：先看结论，再决定要不要补协议与剂量。</span>
+          </div>
+          <div id="journey-result" style="margin-top:14px"></div>
+        </div>
       </div>
-      <button class="go" onclick="doDosefield()">计算靶区剂量</button>
-      <p class="hint" id="df-hint"></p>
-    </div>
-    <div class="out" id="df-out">结果将显示在这里。</div>
-  </section>
+    </section>
 
-  <section id="tab-l3">
-    <div class="panel">
-      <button class="go" onclick="doL3()">载入 L3 种子基准案例</button>
-      <p class="hint">4 个一手案例，每条带可证伪推翻条件；评测协议多指标、拒绝聚合总分。</p>
-    </div>
-    <div class="out" id="l3-out">结果将显示在这里。</div>
-  </section>
-</main>
-<footer>
-  边界声明：科研降阶模型与社区草案规范，非临床处方、非监管结论、不构成医疗建议。自发报告≠发生率；RNA≠膜蛋白；设备参数≠靶区剂量。
-</footer>
+    <!-- 2 PROTOCOL -->
+    <section class="panel" id="panel-protocol">
+      <div class="card">
+        <div class="card-h"><h2>2 · 协议校验</h2><span class="hint">v1 四层完整性 + v2 标准对齐（ITRUSST / WALT / Shannon）</span></div>
+        <div class="card-b">
+          <div class="grid three">
+            <div><label class="f" for="proto-modality">模态</label>
+              <select id="proto-modality">
+                <option value="photobiomodulation">光生物调节（PBM）</option>
+                <option value="vagus nerve stimulation">迷走神经刺激（VNS）</option>
+                <option value="focused ultrasound">聚焦超声（tFUS）</option>
+                <option value="mechanical loading">机械加载</option>
+              </select>
+            </div>
+            <div><label class="f" for="proto-id">报告 ID</label><input id="proto-id" value="web-case-001"></div>
+            <div style="display:flex;align-items:flex-end;gap:8px">
+              <button class="btn" id="btn-v2">校验协议</button>
+              <button class="btn ghost" id="btn-fill">填入示例</button>
+            </div>
+          </div>
+          <div id="proto-fields" class="grid three" style="margin-top:16px"></div>
+          <div id="v2-result" style="margin-top:18px"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3 DOSE -->
+    <section class="panel" id="panel-dose">
+      <div class="card">
+        <div class="card-h"><h2>3a · 绝对光剂量</h2><span class="hint">实测功率 → 表面辐照度 → 靶区 J/cm³（含 95% 区间）</span></div>
+        <div class="card-b">
+          <div class="grid three">
+            <div><label class="f" for="d-power">功率计实测功率 (W)</label><input id="d-power" type="number" step="0.01" value="0.5"></div>
+            <div><label class="f" for="d-area">光斑面积 (cm²)</label><input id="d-area" type="number" step="0.1" value="25"></div>
+            <div><label class="f" for="d-depth">靶区深度 (cm)</label><input id="d-depth" type="number" step="0.05" value="0.3"></div>
+            <div><label class="f" for="d-time">照射时长 (s)</label><input id="d-time" type="number" step="10" value="600"></div>
+            <div><label class="f" for="d-tissue">组织预设</label>
+              <select id="d-tissue">
+                <option value="skin_red">皮肤 @660nm（近似）</option>
+                <option value="skin_nir">皮肤 @810nm（近似）</option>
+                <option value="muscle_nir" selected>肌肉 @810nm（近似）</option>
+                <option value="fat_nir">脂肪 @810nm（近似）</option>
+              </select>
+            </div>
+            <div><label class="f" for="d-measured">功率来源</label>
+              <select id="d-measured"><option value="true" selected>功率计实测</option><option value="false">设备设定值（降级）</option></select>
+            </div>
+          </div>
+          <div class="btn-row" style="margin-top:14px">
+            <button class="btn" id="btn-light">计算绝对剂量</button>
+            <span class="small muted">输出包含 P1 模型系统偏差；预设光学参数需替换为实测值。</span>
+          </div>
+          <div id="light-result" style="margin-top:18px"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-h"><h2>3b · VNS / ECAP 神经剂量</h2><span class="hint">纤维招募 + 治疗窗 + Shannon 电荷安全</span></div>
+        <div class="card-b">
+          <div class="grid three">
+            <div><label class="f" for="v-current">电流 (mA)</label><input id="v-current" type="number" step="0.1" value="1.5"></div>
+            <div><label class="f" for="v-pw">脉宽 (µs)</label><input id="v-pw" type="number" step="10" value="250"></div>
+            <div><label class="f" for="v-area">电极面积 (cm²)</label><input id="v-area" type="number" step="0.01" value="0.10"></div>
+            <div><label class="f" for="v-freq">频率 (Hz)</label><input id="v-freq" type="number" step="1" value="20"></div>
+            <div><label class="f" for="v-target">目标 Aβ 招募</label><input id="v-target" type="number" step="0.05" value="0.5"></div>
+            <div><label class="f" for="v-curve">ECAP 曲线电流（逗号分隔）</label><input id="v-curve" value="0.25,0.5,1,1.5,2,3"></div>
+          </div>
+          <div class="btn-row" style="margin-top:14px">
+            <button class="btn" id="btn-vns">计算神经剂量</button>
+            <span class="small muted">阈值与 ECAP 为文献量级近似；绝对 ECAP 不可信。</span>
+          </div>
+          <div id="vns-result" style="margin-top:18px"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4 EXPOSURE -->
+    <section class="panel" id="panel-exposure">
+      <div class="card">
+        <div class="card-h"><h2>4 · 暴露算子</h2><span class="hint">物理剂量 → 细胞暴露：可检验中间量，不是疗效</span></div>
+        <div class="card-b">
+          <div class="grid two">
+            <div><label class="f" for="exp-op">算子</label>
+              <select id="exp-op">
+                <option value="photochemical">光化学（光子吸收 / 作用谱加权）</option>
+                <option value="photothermal">光热（温升 / CEM43）</option>
+                <option value="mechanical">机械（PIEZO1/TRPV4 Hill）</option>
+                <option value="electrical">电（膜极化 / 激活概率）</option>
+                <option value="receptor">受体占据（Hill）</option>
+              </select>
+            </div>
+            <div style="display:flex;align-items:flex-end"><button class="btn" id="btn-exposure">计算暴露</button></div>
+          </div>
+          <div id="exp-fields" class="grid three" style="margin-top:16px"></div>
+          <div id="exp-result" style="margin-top:18px"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5 EVIDENCE -->
+    <section class="panel" id="panel-evidence">
+      <div class="card">
+        <div class="card-h"><h2>5 · 证据检索</h2><span class="hint">只读 · 单次上限 500 条</span></div>
+        <div class="card-b">
+          <div class="grid three">
+            <div><label class="f" for="e-modality">模态</label>
+              <select id="e-modality">
+                <option value="">全部</option>
+                <option value="photobiomodulation">光生物调节</option>
+                <option value="vagus nerve stimulation">迷走神经刺激</option>
+                <option value="focused ultrasound">聚焦超声</option>
+                <option value="mechanical loading">机械加载</option>
+                <option value="metabolic">代谢 / 微生物</option>
+              </select>
+            </div>
+            <div><label class="f" for="e-grade">最低证据等级</label>
+              <select id="e-grade"><option value="">不限</option><option value="A">A</option><option value="B">B</option><option value="C">C</option></select>
+            </div>
+            <div><label class="f" for="e-keyword">关键词</label><input id="e-keyword" placeholder="如 collagen / 迷走 / 炎症"></div>
+          </div>
+          <div class="btn-row" style="margin-top:14px">
+            <button class="btn" id="btn-evidence">检索</button>
+            <span class="small muted" id="ev-count"></span>
+          </div>
+          <div id="ev-result" style="margin-top:16px"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6 EXPORT -->
+    <section class="panel" id="panel-export">
+      <div class="card">
+        <div class="card-h"><h2>6 · 导出 Dose Card</h2><span class="hint">一页纸：剂量 + 证据 + 缺口 + 可验证指纹</span></div>
+        <div class="card-b">
+          <div class="note blue">
+            卡片会组合当前 Case 的宣称判定、协议校验、绝对剂量与 VNS 结果。
+            没有运行的模块会自动省略，不会编造数字。
+          </div>
+          <div class="btn-row" style="margin-top:14px">
+            <button class="btn" id="btn-card">生成 Dose Card</button>
+            <button class="btn ghost" id="btn-download-md" disabled>下载 Markdown</button>
+            <button class="btn ghost" id="btn-download-html" disabled>下载 HTML</button>
+            <button class="btn ghost" id="btn-verify" disabled>离线验证</button>
+          </div>
+          <div id="card-result" style="margin-top:18px"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
 
 <script>
-const $ = id => document.getElementById(id);
+const $ = (s, r=document) => r.querySelector(s);
+const $$ = (s, r=document) => Array.from(r.querySelectorAll(s));
+const state = { claimText:"红光面板能抗衰老", claim:null, report:null, v2:null,
+  absoluteParams:null, absolute:null, vnsParams:null, vns:null, card:null, markdown:null };
 
-/* 标签页 */
-document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
-  document.querySelectorAll('#tabs button').forEach(x => x.classList.remove('active'));
-  document.querySelectorAll('main section').forEach(x => x.classList.remove('active'));
-  b.classList.add('active');
-  $('tab-' + b.dataset.tab).classList.add('active');
-});
+function toast(msg, err=false){
+  const t = $("#toast"); t.textContent = msg; t.className = "toast show" + (err ? " err" : "");
+  clearTimeout(t._h); t._h = setTimeout(()=>{ t.className = "toast"; }, 3600);
+}
+async function api(path, body){
+  const r = await fetch(path, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body||{})});
+  const d = await r.json().catch(()=>({error:"响应不是 JSON"}));
+  if(!r.ok) throw new Error(d.error || ("HTTP " + r.status));
+  return d;
+}
+async function get(path){
+  const r = await fetch(path); const d = await r.json().catch(()=>({error:"响应不是 JSON"}));
+  if(!r.ok) throw new Error(d.error || ("HTTP " + r.status)); return d;
+}
+function setStep(name){
+  $$(".step").forEach(b => b.classList.toggle("active", b.dataset.step===name));
+  $$(".panel").forEach(p => p.classList.toggle("active", p.id==="panel-"+name));
+  window.scrollTo({top:0, behavior:"smooth"});
+}
+function verdictBadge(v){
+  const map = {SUPPORTED:"ok", REFUTED:"bad", EXCEEDED:"warn", NO_EVIDENCE:"neutral"};
+  return `<span class="badge ${map[v]||"neutral"}">${v||"—"}</span>`;
+}
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function fmt(v, n=4){ if(v==null) return "—"; if(typeof v==="number") return Math.abs(v)>=1e-3 ? v.toPrecision(n) : v.toExponential(2); return String(v); }
 
-/* 元信息 */
-fetch('/api/meta').then(r => r.json()).then(d => {
-  $('meta').textContent = `${d.library} v${d.version} · 证据指纹 ${d.evidence_fingerprint.slice(0,12)}… · 证据 ${d.evidence_count} 条`;
-}).catch(() => { $('meta').textContent = '服务未连接'; });
+function renderClaim(d){
+  const r = d.result;
+  const ev = (r.matched_ids||[]).map(id=>`<span class="badge neutral">${esc(id)}</span>`).join(" ");
+  const ct = (r.counter_ids||[]).map(id=>`<span class="badge bad">${esc(id)}</span>`).join(" ");
+  $("#claim-result").innerHTML = `
+    <div class="split">
+      <div>
+        <div class="big-verdict">${verdictBadge(r.verdict)}</div>
+        <p style="margin:8px 0 4px"><b>${esc(r.reason||"")}</b></p>
+        <p class="small muted">推翻条件：${esc(r.falsification||"—")}</p>
+        <div class="note" style="margin-top:12px">
+          <b>边界</b>：${(r.boundaries||[]).map(esc).join("；") || "证据等级不等于疗效。"}
+        </div>
+      </div>
+      <div>
+        <dl class="kv">
+          <dt>证据库指纹</dt><dd class="mono small">${esc(r.evidence_fingerprint||"—")}</dd>
+          <dt>命中证据</dt><dd>${ev||"—"}</dd>
+          <dt>反证</dt><dd>${ct||"—"}</dd>
+          <dt>解析模态</dt><dd>${(r.parsed&&r.parsed.modalities||[]).join(", ")||"—"}</dd>
+          <dt>解析终点</dt><dd>${(r.parsed&&r.parsed.endpoints||[]).join(", ")||"—"}</dd>
+        </dl>
+      </div>
+    </div>`;
+  state.claim = r; state.claimText = $("#claim-text").value.trim();
+  $("#case-verdict").textContent = r.verdict;
+}
+async function runClaim(){
+  try{
+    const d = await api("/api/claim", {text:$("#claim-text").value});
+    renderClaim(d); toast("判定完成");
+  }catch(e){ toast(e.message, true); }
+}
 
-const PRESETS = {
-  light: ['skin_nir', 'fat_nir', 'muscle_nir'],
-  ultrasound: ['tfus_transcranial', 'tfus_superficial', 'tfus_deep'],
-  electric: ['4sphere', 'uniform'],
+const FIELDS = {
+  "photobiomodulation":[
+    ["wavelength","波长","660nm"],["power_density","辐照度","20 mW/cm2"],["fluence","能量密度","10 J/cm2"],
+    ["exposure_time","照射时长","600 s"],["spot_area","光斑面积","25 cm2"],["pulse_width","脉宽","CW"],
+    ["duty_cycle","占空比","10%"],["treatment_frequency","治疗频率","3 sessions/week"],["sessions_total","总次数","12"],
+    ["cumulative_fluence","累计能量密度","120 J/cm2"],["light_source_type","光源类型","led"],["spectral_bandwidth","光谱带宽","20 nm"],
+    ["measured_power","实测功率","0.5 W"],["point_count","照射点数","8"],["treatment_area","治疗面积","20 cm2"],["applicator_distance","距离","5 cm"]
+  ],
+  "vagus nerve stimulation":[
+    ["frequency","频率","20 Hz"],["pulse_width","脉宽","250 us"],["current","电流","1.5 mA"],["session_duration","单次时长","30 min"],
+    ["site","刺激部位","cervical"],["electrode_geometry","电极几何","helical 2 contacts"],["impedance","阻抗","1.5 kOhm"],
+    ["charge_per_phase","每相电荷","0.375 uC"],["charge_density","电荷密度","3.75 uC/cm2"],["pulse_polarity","极性","biphasic"],
+    ["duty_cycle","占空比","10%"],["electrode_area","触点面积","0.1 cm2"],["stimulation_paradigm","范式","cyclic"],
+    ["ecap_definition","ECAP 定义","normalized to baseline"],["fiber_selectivity","纤维选择性","Abeta"]
+  ],
+  "focused ultrasound":[
+    ["frequency","频率","0.5 MHz"],["mechanical_index","机械指数","0.8 MI"],["intensity","声强","5 W/cm2"],
+    ["pulse_duration","脉冲宽度","10 ms"],["duty_cycle","占空比","5%"],["temperature_rise","温升","0.5 degC"],
+    ["transducer_geometry","换能器","64-element annular"],["skull_attenuation","颅骨衰减","2 dB"],["free_field_pressure","自由场声压","0.6 MPa"],
+    ["focal_dimensions","焦域尺寸","4 mm"],["coupling","耦合方式","hydrogel"],["driver_system","驱动系统","class-D"],
+    ["derating_method","去额定方法","T2-corrected"],["pulse_repetition_frequency","PRF","10 Hz"],["in_situ_pressure","in situ 声压","0.4 MPa"],
+    ["thermal_index","热指数","0.3"],["target_pressure","靶区声压","0.4 MPa"]
+  ],
+  "mechanical loading":[
+    ["strain_or_shear","应变/剪切","2 %"],["frequency","加载频率","1 Hz"],["session_duration","单次时长","20 min"],
+    ["substrate_stiffness","基质刚度","16 kPa"],["loading_waveform","波形","cyclic"],["contact_geometry","接触几何","12 cm2"],
+    ["cycles_total","总循环数","1200"],["rest_interval","间歇","10 s"],["target_strain","靶区应变","1.5 %"],
+    ["target_strain_rate","应变率","0.5 %/s"],["anisotropy","各向异性","aligned"]
+  ]
 };
-const HINTS = {
-  light: 'P1 稳态扩散近似（Farrell 1992 偶极子），输出相对光通量场；适用域外会自动告警。',
-  ultrasound: '线性声学降阶代理：聚焦增益 + 分层衰减 + p²/2ρc；MI≤1.9 与温升≤2°C 为硬阈值。',
-  electric: '四层同心球准静态球谐解析解（Rush-Driscoll 基准）；tES 无 FDA 硬阈值，2mA 仅为 advisory。',
+
+function renderProtoFields(){
+  const m = $("#proto-modality").value;
+  const spec = FIELDS[m] || [];
+  $("#proto-fields").innerHTML = spec.map(([k,label,val]) =>
+    `<div><label class="f">${esc(label)} <span class="mono muted">${esc(k)}</span></label>
+      <input data-key="${esc(k)}" value="${esc(val)}"></div>`).join("");
+}
+function collectReport(){
+  const m = $("#proto-modality").value;
+  const rep = {id:$("#proto-id").value.trim()||"web-case", modality:m};
+  $$("#proto-fields input[data-key]").forEach(i => { if(i.value.trim()) rep[i.dataset.key] = i.value.trim(); });
+  return rep;
+}
+async function runV2(){
+  try{
+    const rep = collectReport(); state.report = rep;
+    const d = await api("/api/spec-v2/validate", {payload:rep});
+    const r = d.result; state.v2 = r;
+    const v1 = r.v1_audit || {};
+    const std = Object.entries(r.missing_by_standard||{});
+    const fields = (r.fields||[]).map(f =>
+      `<tr><td class="mono">${esc(f.key)}</td><td>T${f.tier}</td><td>${esc(f.value||"—")}</td>
+       <td><span class="status ${esc(f.status)}">${esc(f.status)}</span></td>
+       <td class="small">${(f.standards||[]).join("<br>")}</td></tr>`).join("");
+    $("#v2-result").innerHTML = `
+      <div class="grid three">
+        <div class="metric"><div class="t">v1 四层完整性</div><div class="v">${fmt(v1.completeness_score,3)}</div>
+          <div class="s">可复现性：${esc(v1.reproducibility||"—")}</div></div>
+        <div class="metric"><div class="t">v2 标准对齐</div><div class="v">${fmt(r.v2_coverage*100,3)}%</div>
+          <div class="s">${r.v2_present}/${r.v2_total} 字段</div></div>
+        <div class="metric"><div class="t">综合覆盖率</div><div class="v">${fmt(r.combined_coverage,3)}</div>
+          <div class="s">v1 与 v2 等权</div></div>
+      </div>
+      <div class="bar" style="margin:14px 0"><i style="width:${Math.round((r.v2_coverage||0)*100)}%"></i></div>
+      <div class="note ${std.length?'':'blue'}" style="margin-bottom:14px">
+        ${std.length ? "<b>按标准仍需补：</b>" + std.map(([k,v])=>`<br>${esc(k)}：${v.map(esc).join(", ")}`).join("")
+                     : "按公开标准检查：v2 字段无缺失。"}
+      </div>
+      <div class="scroll"><table><thead><tr><th>字段</th><th>层</th><th>值</th><th>状态</th><th>标准</th></tr></thead>
+      <tbody>${fields}</tbody></table></div>`;
+    $("#case-coverage").textContent = (r.v2_coverage*100).toFixed(0) + "%";
+    toast("协议校验完成");
+  }catch(e){ toast(e.message, true); }
+}
+
+function renderLight(r){
+  const t = r.target, s = r.surface;
+  const profile = r.depth_profile || [];
+  const maxE = Math.max(...profile.map(p=>p.upper95_j_cm3||0), 1e-12);
+  const W=560,H=200,L=46,R=14,T=18,B=34;
+  const x = i => L + (W-L-R) * (i/Math.max(1,profile.length-1));
+  const y = v => T + (H-T-B) * (1 - v/maxE);
+  const band = profile.map((p,i)=>`${x(i)},${y(p.upper95_j_cm3)}`).join(" ")
+    + " " + profile.slice().reverse().map((p,i)=>`${x(profile.length-1-i)},${y(p.lower95_j_cm3)}`).join(" ");
+  const line = profile.map((p,i)=>`${x(i)},${y(p.energy_density_j_cm3)}`).join(" ");
+  const ticks = [0,maxE/2,maxE].map(v=>`<text x="${L-8}" y="${y(v)+4}" text-anchor="end" font-size="10" fill="#6b7c8c">${v.toExponential(1)}</text>`).join("");
+  $("#light-result").innerHTML = `
+    <div class="grid three">
+      <div class="metric"><div class="t">表面辐照度</div><div class="v">${fmt(s.irradiance_mw_cm2,4)}</div><div class="s">mW/cm² · ±${(s.irradiance_rel_unc*100).toFixed(1)}%</div></div>
+      <div class="metric"><div class="t">靶区能量密度</div><div class="v">${fmt(t.energy_density_j_cm3,4)}</div><div class="s">J/cm³ · ${t.depth_cm} cm</div></div>
+      <div class="metric"><div class="t">95% 区间</div><div class="v" style="font-size:15px">${fmt(t.energy_density_lower95_j_cm3,3)} – ${fmt(t.energy_density_upper95_j_cm3,3)}</div><div class="s">相对不确定度 ${(t.relative_uncertainty*100).toFixed(0)}%</div></div>
+    </div>
+    ${profile.length ? `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="深度-能量密度曲线">
+      <line x1="${L}" y1="${H-B}" x2="${W-R}" y2="${H-B}" stroke="#c9d5df"/>
+      <line x1="${L}" y1="${T}" x2="${L}" y2="${H-B}" stroke="#c9d5df"/>
+      ${ticks}
+      <polygon points="${band}" fill="rgba(11,107,94,.16)"/>
+      <polyline points="${line}" fill="none" stroke="#0b6b5e" stroke-width="2.2"/>
+      ${profile.map((p,i)=>`<circle cx="${x(i)}" cy="${y(p.energy_density_j_cm3)}" r="2.6" fill="#0b6b5e"/>`).join("")}
+      ${profile.map((p,i)=>`<text x="${x(i)}" y="${H-12}" text-anchor="middle" font-size="9.5" fill="#6b7c8c">${p.depth_cm}</text>`).join("")}
+      <text x="${(W)/2}" y="${H-2}" text-anchor="middle" font-size="10" fill="#6b7c8c">深度 (cm)</text>
+    </svg>
+    <div class="legend"><span><i style="background:#0b6b5e"></i>吸收能量密度</span><span><i style="background:rgba(11,107,94,.25)"></i>95% 不确定度带</span></div>` : ""}
+    ${(r.warnings||[]).length ? `<div class="note" style="margin-top:14px">${r.warnings.map(esc).join("<br>")}</div>` : ""}`;
+  state.absolute = r;
+  $("#case-dose").textContent = fmt(t.energy_density_j_cm3,3) + " J/cm³";
+}
+async function runLight(){
+  try{
+    const p = {
+      power_w:+$("#d-power").value, beam_area_cm2:+$("#d-area").value,
+      depth_cm:+$("#d-depth").value, exposure_time_s:+$("#d-time").value,
+      tissue:$("#d-tissue").value, measured_power:$("#d-measured").value === "true",
+      depth_profile_cm:[0.05,0.1,0.2,0.3,0.5,0.75,1.0,1.5]
+    };
+    state.absoluteParams = p;
+    const d = await api("/api/absolute-dose", {params:p});
+    renderLight(d.result); toast("绝对剂量已计算");
+  }catch(e){ toast(e.message, true); }
+}
+
+function renderVns(r){
+  const dose = r.dose || r;
+  const rec = dose.recruitment || {};
+  const rows = Object.entries(dose.fibers||{}).map(([k,v]) => `
+    <div class="rec-row"><b title="${esc(v.role)}">${esc(k)}</b>
+      <div class="bar"><i style="width:${Math.round((v.recruitment||0)*100)}%"></i></div>
+      <span class="mono">${(v.recruitment*100).toFixed(0)}%</span></div>`).join("");
+  const w = dose.therapeutic_window||{}, s = dose.charge_safety||{};
+  const curve = r.ecap_curve ? r.ecap_curve.map(p => `
+    <tr><td>${p.current_ma}</td><td>${fmt(p.ecap_norm,3)}</td><td>${fmt(p.abeta_recruitment,3)}</td>
+    <td>${fmt(p.charge_density_uc_cm2,3)}</td><td>${p.within_shannon_k15?"✓":"✗"}</td></tr>`).join("") : "";
+  $("#vns-result").innerHTML = `
+    <div class="split">
+      <div>
+        <div class="grid two">
+          <div class="metric"><div class="t">归一化 ECAP</div><div class="v">${fmt(dose.ecap_norm,3)}</div><div class="s">形状模型，非 µV</div></div>
+          <div class="metric"><div class="t">治疗窗</div><div class="v">${w.ok?"达成":"未达成"}</div><div class="s">Aβ ${fmt(w.target_recruitment,2)} / 副作用 ${fmt(w.max_side_recruitment,2)}</div></div>
+        </div>
+        <div style="margin-top:14px">${rows}</div>
+      </div>
+      <div>
+        <dl class="kv">
+          <dt>每相电荷</dt><dd>${fmt(s.charge_per_phase_uc,4)} µC</dd>
+          <dt>电荷密度</dt><dd>${fmt(s.charge_density_uc_cm2,3)} µC/cm²</dd>
+          <dt>Shannon k</dt><dd>${fmt(s.shannon_k,3)} <span class="small muted">(限 1.5)</span></dd>
+          <dt>k=1.5 上限</dt><dd>${fmt(s.density_limit_k15_uc_cm2,3)} µC/cm²</dd>
+          <dt>目标电流</dt><dd>${fmt((dose.inverse||{}).current_ma_for_target,3)} mA</dd>
+        </dl>
+      </div>
+    </div>
+    ${curve ? `<div class="scroll" style="margin-top:14px"><table><thead><tr><th>mA</th><th>ECAP</th><th>Aβ</th><th>µC/cm²</th><th>Shannon</th></tr></thead><tbody>${curve}</tbody></table></div>` : ""}
+    ${(dose.warnings||[]).length ? `<div class="note bad" style="margin-top:14px">${dose.warnings.map(esc).join("<br>")}</div>` : ""}`;
+  state.vns = dose;
+  $("#case-vns").textContent = w.ok ? "达成" : "未达成";
+}
+async function runVns(){
+  try{
+    const p = {
+      current_ma:+$("#v-current").value, pulse_width_us:+$("#v-pw").value,
+      electrode_area_cm2:+$("#v-area").value, frequency_hz:+$("#v-freq").value,
+      target_recruitment:+$("#v-target").value,
+      currents_ma:$("#v-curve").value.split(",").map(x=>parseFloat(x)).filter(x=>!isNaN(x))
+    };
+    state.vnsParams = p;
+    const d = await api("/api/vns", {params:p});
+    renderVns(d.result); toast("神经剂量已计算");
+  }catch(e){ toast(e.message, true); }
+}
+
+const EXP = {
+  photochemical:[["fluence_j_cm2","能量密度 J/cm²","10"],["wavelength_nm","波长 nm","660"],["mu_a_per_cm","μa 1/cm","0.3"],["exposure_time_s","时长 s","600"]],
+  photothermal:[["absorption_w_cm3","吸收功率密度 W/cm³","0.2"],["exposure_time_s","时长 s","600"]],
+  mechanical:[["pressure_pa","压力 Pa","2000"]],
+  electrical:[["field_v_per_m","电场 V/m","10"]],
+  receptor:[["concentration","浓度","10"],["kd","Kd","10"],["hill_n","Hill n","1"]]
 };
-function dfHint() {
-  const m = $('df-modality').value;
-  $('df-preset').innerHTML = PRESETS[m].map(p => `<option>${p}</option>`).join('');
-  $('df-hint').textContent = HINTS[m];
+function renderExpFields(){
+  const op = $("#exp-op").value;
+  $("#exp-fields").innerHTML = (EXP[op]||[]).map(([k,label,val]) =>
+    `<div><label class="f">${esc(label)} <span class="mono muted">${esc(k)}</span></label>
+      <input data-exp="${esc(k)}" value="${esc(val)}"></div>`).join("");
 }
-dfHint();
-
-async function post(url, body) {
-  const r = await fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
-  return r.json();
-}
-function kv(text) {
-  const o = {};
-  text.split('\n').map(l => l.trim()).filter(Boolean).forEach(l => {
-    const i = l.indexOf('='); if (i > 0) o[l.slice(0, i).trim()] = l.slice(i + 1).trim();
-  });
-  return o;
-}
-function show(el, data) { $(el).textContent = typeof data === 'string' ? data : JSON.stringify(data, null, 2); }
-
-async function doClaim() {
-  show('claim-out', '判定中…');
-  const d = await post('/api/claim', {text: $('claim-text').value});
-  const v = d.result?.verdict || '';
-  const cls = {SUPPORTED:'v-SUPPORTED', REFUTED:'v-REFUTED', EXCEEDED:'v-EXCEEDED', NO_EVIDENCE:'v-NO_EVIDENCE'}[v] || '';
-  $('claim-out').innerHTML =
-    `<span class="verdict ${cls}">${v || 'ERROR'}</span>\n` +
-    `<strong>理由</strong>：${d.result?.reason || d.error || ''}\n\n` +
-    `<strong>命中证据</strong>：${(d.result?.matched_ids || []).join(', ') || '无'}\n` +
-    `<strong>反证证据</strong>：${(d.result?.counter_ids || []).join(', ') || '无'}\n` +
-    `<strong>推翻条件</strong>：${d.result?.falsification || '—'}\n` +
-    `<strong>证据指纹</strong>：${d.result?.evidence_fingerprint || d.meta?.evidence_fingerprint || '—'}\n\n` +
-    `边界：${d.meta?.boundary || ''}`;
+async function runExposure(){
+  try{
+    const op = $("#exp-op").value, params = {};
+    $$("#exp-fields input[data-exp]").forEach(i => { params[i.dataset.exp] = parseFloat(i.value); });
+    const d = await api("/api/exposure", {operator:op, params});
+    const r = d.result;
+    const rows = Object.entries(r).filter(([k]) => !["operator","mechanism","applicability","falsifier","notes","disclaimer","evidence_ids","hypothesis_only"].includes(k))
+      .map(([k,v]) => `<tr><td class="mono">${esc(k)}</td><td>${esc(typeof v==="object"?JSON.stringify(v):v)}</td></tr>`).join("");
+    $("#exp-result").innerHTML = `
+      <div class="split">
+        <div class="scroll"><table><thead><tr><th>输出</th><th>值</th></tr></thead><tbody>${rows}</tbody></table></div>
+        <div>
+          <dl class="kv">
+            <dt>机制</dt><dd>${esc(r.mechanism||"—")}</dd>
+            <dt>证据 ID</dt><dd>${(r.evidence_ids||[]).join(", ")||"—"}</dd>
+            <dt>适用域</dt><dd class="small">${esc(r.applicability||"—")}</dd>
+            <dt>推翻条件</dt><dd class="small">${esc(r.falsifier||"—")}</dd>
+          </dl>
+          <div class="note" style="margin-top:12px">${esc(r.disclaimer||"")}</div>
+        </div>
+      </div>`;
+    toast("暴露算子已计算");
+  }catch(e){ toast(e.message, true); }
 }
 
-async function doEvidence() {
-  show('ev-out', '查询中…');
-  const q = new URLSearchParams();
-  if ($('ev-modality').value) q.set('modality', $('ev-modality').value);
-  if ($('ev-grade').value) q.set('grade_min', $('ev-grade').value);
-  if ($('ev-keyword').value) q.set('keyword', $('ev-keyword').value);
-  const d = await (await fetch('/api/evidence?' + q)).json();
-  const rows = d.result?.rows || [];
-  if (!rows.length) { show('ev-out', '无匹配记录。'); return; }
-  const head = '<tr><th>ID</th><th>模态</th><th>细胞/对象</th><th>终点</th><th>等级</th><th>来源</th></tr>';
-  const body = rows.map(r => `<tr><td>${r.id||''}</td><td>${r.modality||''}</td><td>${r.cell_type||''}</td><td>${(r.endpoint||'').slice(0,60)}</td><td>${r.evidence_grade||''}</td><td>${(r.source_url||'').slice(0,50)}</td></tr>`).join('');
-  $('ev-out').innerHTML = `<p style="margin-bottom:8px">共 ${d.result.count} 条，显示 ${rows.length} 条。</p><table>${head}${body}</table>`;
+async function runEvidence(){
+  try{
+    const q = new URLSearchParams({limit:"30"});
+    if($("#e-modality").value) q.set("modality", $("#e-modality").value);
+    if($("#e-grade").value) q.set("grade_min", $("#e-grade").value);
+    if($("#e-keyword").value.trim()) q.set("keyword", $("#e-keyword").value.trim());
+    const d = await get("/api/evidence?"+q.toString());
+    const rows = d.result.rows.map(r => `
+      <tr><td class="mono">${esc(r.id)}</td><td>${esc(r.evidence_grade)}</td><td>${esc(r.modality)}</td>
+      <td>${esc(r.endpoint).slice(0,110)}</td><td>${esc(r.effect_direction)}</td>
+      <td class="small"><a href="${esc(r.source_url)}" target="_blank" rel="noreferrer">来源</a></td></tr>`).join("");
+    $("#ev-count").textContent = `共 ${d.result.count} 条，显示 ${d.result.rows.length} 条`;
+    $("#ev-result").innerHTML = `<div class="scroll"><table><thead><tr><th>ID</th><th>等级</th><th>模态</th><th>终点</th><th>方向</th><th>来源</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  }catch(e){ toast(e.message, true); }
 }
 
-async function doParamcheck() {
-  show('pc-out', '预检中…');
-  const payload = Object.assign({modality: $('pc-modality').value}, kv($('pc-params').value));
-  show('pc-out', await post('/api/paramcheck', {payload}));
+async function runCard(){
+  try{
+    const payload = {text:$("#claim-text").value.trim()};
+    if(state.report) payload.report = state.report;
+    if(state.absoluteParams) payload.absolute = state.absoluteParams;
+    if(state.vnsParams) payload.vns = state.vnsParams;
+    const d = await api("/api/dosecard", payload);
+    state.card = d.result.card; state.markdown = d.result.markdown;
+    $("#card-result").innerHTML = `
+      <div class="grid three">
+        <div class="metric"><div class="t">判定</div><div class="v" style="font-size:17px">${esc(state.card.claim.verdict)}</div></div>
+        <div class="metric"><div class="t">证据命中</div><div class="v">${(state.card.claim.matched_ids||[]).length}</div><div class="s">反证 ${(state.card.claim.counter_ids||[]).length}</div></div>
+        <div class="metric"><div class="t">指纹</div><div class="v mono" style="font-size:12px">${esc((state.card.verify||{}).payload_sha256||"").slice(0,20)}…</div><div class="s">签名 ${esc(((state.card.verify||{}).signature||{}).alg||"—")}</div></div>
+      </div>
+      <pre class="out" style="margin-top:14px">${esc(d.result.markdown)}</pre>`;
+    $("#btn-download-md").disabled = false;
+    $("#btn-download-html").disabled = false;
+    $("#btn-verify").disabled = false;
+    $("#case-card").textContent = "已生成";
+    toast("Dose Card 已生成");
+  }catch(e){ toast(e.message, true); }
 }
-async function doDoseaudit() {
-  show('da-out', '审计中…');
-  const payload = Object.assign({modality: 'photobiomodulation'}, kv($('da-params').value));
-  show('da-out', await post('/api/doseaudit', {payload}));
+function download(name, text, type){
+  const blob = new Blob([text], {type});
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href); a.remove();}, 500);
 }
-async function doDosefield() {
-  show('df-out', '计算中…');
-  const m = $('df-modality').value;
-  const params = {preset: $('df-preset').value, target_depth_cm: parseFloat($('df-depth').value)};
-  show('df-out', await post('/api/dosefield', {modality: m, params}));
-}
-async function doL3() {
-  show('l3-out', '载入中…');
-  const d = await (await fetch('/api/l3cases')).json();
-  const cases = d.result?.cases || [];
-  $('l3-out').innerHTML = cases.map(c =>
-    `<p style="margin-bottom:10px"><strong>${c.case_id}</strong>（${c.modality}）<br>` +
-    `剂量锚点：${c.dose_anchor || '—'}<br>效应发现：${c.effect_observation || '—'}<br>` +
-    `推翻条件：${c.falsifier || '—'}</p>`).join('') +
-    `<p style="color:#5B6672">${d.result?.protocol_note || ''}</p>`;
-}
+$("#btn-download-md").onclick = () => state.markdown && download("dose-card.md", state.markdown, "text/markdown;charset=utf-8");
+$("#btn-download-html").onclick = async () => {
+  try{
+    const payload = {text:$("#claim-text").value.trim()};
+    if(state.report) payload.report = state.report;
+    if(state.absoluteParams) payload.absolute = state.absoluteParams;
+    if(state.vnsParams) payload.vns = state.vnsParams;
+    const r = await fetch("/api/dosecard.html", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(payload)});
+    if(!r.ok) throw new Error("HTML 生成失败");
+    download("dose-card.html", await r.text(), "text/html;charset=utf-8");
+  }catch(e){ toast(e.message, true); }
+};
+$("#btn-verify").onclick = async () => {
+  try{
+    const d = await api("/api/verify-card", {card:state.card});
+    toast(d.result.ok ? "验证通过：卡片未被修改" : ("验证失败：" + d.result.reason), !d.result.ok);
+  }catch(e){ toast(e.message, true); }
+};
+
+// wiring
+$$(".step").forEach(b => b.onclick = () => setStep(b.dataset.step));
+$("#btn-claim").onclick = runClaim;
+$("#btn-claim-next").onclick = async () => { await runClaim(); setStep("protocol"); };
+$$(".chip").forEach(c => c.onclick = () => { $("#claim-text").value = c.dataset.claim; runClaim(); });
+$("#btn-journey").onclick = async () => {
+  try{
+    const d = await api("/api/report", {text:$("#claim-text").value});
+    const r = d.result;
+    $("#journey-result").innerHTML = `<p>${verdictBadge(r.verdict.verdict)} <b>${esc(r.verdict.reason)}</b></p>
+      <p class="small muted">关联证据：${(r.related_evidence||[]).map(e=>esc(e.id)).join(", ")||"—"}</p>`;
+  }catch(e){ toast(e.message, true); }
+};
+$("#proto-modality").onchange = renderProtoFields;
+$("#btn-fill").onclick = renderProtoFields;
+$("#btn-v2").onclick = runV2;
+$("#btn-light").onclick = runLight;
+$("#btn-vns").onclick = runVns;
+$("#exp-op").onchange = renderExpFields;
+$("#btn-exposure").onclick = runExposure;
+$("#btn-evidence").onclick = runEvidence;
+$("#btn-card").onclick = runCard;
+
+(async function init(){
+  renderProtoFields(); renderExpFields(); runEvidence();
+  try{
+    const m = await get("/api/meta");
+    $("#meta-version").textContent = "v" + m.version;
+    $("#meta-evidence").textContent = "证据库 " + m.evidence_count + " 条";
+  }catch(e){ $("#meta-version").textContent = "离线"; }
+  runClaim();
+})();
 </script>
 </body>
 </html>
