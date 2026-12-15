@@ -26,6 +26,8 @@ jobs:
         run: python -m pytest tests -q
       - name: SBOM 一致性（CycloneDX 1.5，零漂移）
         run: python scripts/generate_sbom.py --check
+      - name: AgBOM 工具清单钉住（NSA 指南：工具定义零漂移）
+        run: python scripts/generate_agbom.py --check
       - name: SLO 基准（P95 < 200ms + 100% 确定性）
         run: python benchmarks/latency.py --check
       - name: Credential scan（凭证不得入库）
