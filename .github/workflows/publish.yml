@@ -1,0 +1,29 @@
+# PyPI 可信发布（Trusted Publishing / OIDC）
+# 前置（一次性，维护者在 pypi.org 操作）：
+#   1. 创建项目 interface-atlas（名称已核实可用）
+#   2. 项目设置 → Publishing → Add trusted publisher
+#      Owner: lm203688  Repository: interface-atlas  Workflow: publish.yml  (environment 留空)
+# 之后：GitHub Release 发布即自动构建上传；也可在 Actions 页手动 Re-run。
+# 无长期 token 落盘——凭据由 GitHub OIDC 临时签发，PyPI 侧核验发布者身份。
+name: Publish to PyPI
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  id-token: write  # OIDC token minting; contents read 由 checkout 默认提供
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install build
+      - run: python -m build
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        # 凭仓库自带 pyproject.toml 与 README 构建元数据；无密码、无 API token
