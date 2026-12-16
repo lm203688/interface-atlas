@@ -12,8 +12,8 @@ authors:
     given-names: Xing
 repository-code: "https://github.com/lm203688/interface-atlas"
 license: MIT
-version: 1.4.0
-date-released: "2026-11-21"
+version: 2.1.0
+date-released: "2026-12-16"
 keywords:
   - dose reporting standard
   - neuromodulation
