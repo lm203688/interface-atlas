@@ -57,8 +57,61 @@
         }
       ],
       "max_min_ratio": 3069.219,
+      "max_min_ratio_at": "target_depth=6mm; 0mm-fat case absorption=2.5e-7 (near-zero denominator)",
+      "target_definition": {
+        "depth_mm": 6.0,
+        "bin_index": 36,
+        "bin_width_mm": 16.667,
+        "max_depth_cm": 1.0,
+        "n_bins": 60,
+        "layers": "皮肤1mm + 脂肪(0/2/5mm) + 肌肉；靶区位于肌肉 @6mm",
+        "boundary": "1D 半无限平板，简化 MC（无 Fresnel/Henderson 边界校正）"
+      },
+      "depth_resolved": [
+        {
+          "depth_mm": 2.0,
+          "bin_index": 12,
+          "absorption_by_fat": {
+            "0mm": 0.001631005617,
+            "2mm": 0.001556654875,
+            "5mm": 0.001697027551
+          },
+          "max_min_ratio": 1.09
+        },
+        {
+          "depth_mm": 4.0,
+          "bin_index": 24,
+          "absorption_by_fat": {
+            "0mm": 1.9795421e-05,
+            "2mm": 0.000622437263,
+            "5mm": 0.000570596572
+          },
+          "max_min_ratio": 31.443
+        },
+        {
+          "depth_mm": 6.0,
+          "bin_index": 36,
+          "absorption_by_fat": {
+            "0mm": 2.51301e-07,
+            "2mm": 8.428146e-06,
+            "5mm": 0.000770374421
+          },
+          "max_min_ratio": 3065.541
+        },
+        {
+          "depth_mm": 8.0,
+          "bin_index": 48,
+          "absorption_by_fat": {
+            "0mm": 3.397e-09,
+            "2mm": 7.9024e-08,
+            "5mm": 1.5627064e-05
+          },
+          "max_min_ratio": 4600.318
+        }
+      ],
+      "fragility_note": "max_min_ratio=3069 是靶区@6mm、0mm 脂肪组吸收 2.5e-7（近零分母）下的比值，不是常数。同一组解剖的跨解剖比值随靶区深度强烈变化：2mm≈1.1×、4mm≈31×、6mm≈3069×、8mm≈4600×；深度越深分母越接近噪声底，比值越不稳。引用请用 depth_resolved 曲线族与适用域，不要只用单一 max/min。",
       "note": "同一表面参数、靶区@6mm；脂肪层厚度改变导致靶区剂量差异（PNAS 数字孪生论点）",
-      "interpretation": "脂肪相对透明形成光通道；解剖差异可让同参数靶区剂量差若干倍——这正是'设备参数≠靶区剂量'的定量证据"
+      "interpretation": "脂肪相对透明形成光通道：相同外部参数下，不同解剖的靶区剂量可跨数量级——但具体倍数依赖靶区深度、分层与 bin 定义，必须报深度分辨曲线族与适用域。"
     }
   },
   "honest_limitations": [
@@ -66,5 +119,6 @@
     "P1 扩散近似在 g=0.9 高各向异性下相对独立 MC 有 ~15% 系统误差——代理不是金标准",
     "输出为相对剂量场（表面归一化），绝对剂量需表面实测 + 独立 MC 标定",
     "仅处理均匀/分层平板与半无限几何；不碰异质解剖、全脑、温度场"
-  ]
+  ],
+  "revised": "2026-12-31"
 }
