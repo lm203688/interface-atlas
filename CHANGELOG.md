@@ -2,6 +2,34 @@
 
 遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本。
 
+## [2.2.0] - 2026-12-31
+
+诚实性修订：修掉 12-07 全面提升报告点名的两条「对外表述过头」硬伤。**判定内核、剂量场数值、
+103 条证据、48 条 L1 条文零改动**（只补统计量与措辞）。
+
+### 修复
+
+- **校准覆盖口径不再无条件写「≥1−α」**（`calibration.py` / `CALIBRATION.md` / README）：
+  - 新增 `wilson_ci()`（二项 Wilson 95% CI）与 `interval_score()`（Winkler 区间分数，对数残差空间）；
+  - `data/calibration_report.json` 升 v1.1，新增 `coverage_detail_by_alpha`：
+    α=0.20 / 0.10 / 0.05 实测 0.667 / 0.833 / 0.917（n=24），
+    Wilson 95% CI [0.467, 0.820] / [0.642, 0.933] / [0.742, 0.977]，
+    平均区间分数 0.0445 / 0.0511 / 0.0552；从已有 r_test 重算，未重跑 MC；
+  - `calibrated_interval()` 增加 `coverage_n_test` / `coverage_wilson_ci_95` /
+    `coverage_nominal_in_ci` / `mean_interval_score_log` / `ratio_interval_width`；
+    `coverage_statement` 改为「名义目标 + 实测 + n + Wilson CI + 名义值落在 CI 内只是一致、
+    n=24 不足以确认保证」。
+- **解剖敏感性 3069× 不再作单一常数头条**（`mc_light.anatomy_sensitivity` / `L2_VALIDATION.md` /
+  `data/l2_validation_report.json`）：该值来自靶区@6mm、0mm 脂肪组 2.5e-7 的近零分母。
+  改为输出**深度分辨曲线族** `depth_resolved`（2/4/6/8 mm 的跨解剖比值 1.1× / 31× / 3069× / 4600×）
+  + `target_definition`（bin 宽 0.167mm、边界条件）+ `fragility_note`；定性结论
+  （同参数不同解剖可跨数量级）不变。
+
+### 测试
+
+新增 4 项校准覆盖证据测试（Wilson CI 宽度、区间分数惩罚、报告字段、不越界承诺）
++ 解剖敏感性深度分辨断言；**269 → 273 passed**。
+
 ## [2.1.0] - 2026-12-16
 
 前沿安全/合规融合：Agent 级物料清单（AgBOM）钉住 + EU AI Act 证据包从静态文档升级为机器可核查。
