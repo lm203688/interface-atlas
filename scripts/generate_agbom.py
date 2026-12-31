@@ -32,7 +32,7 @@ from interface_atlas import mcp_server, service  # noqa: E402
 from interface_atlas import l1_clauses  # noqa: E402
 
 OUT = ROOT / "agbom.json"
-RELEASE_TIMESTAMP = "2026-12-16T00:00:00Z"
+RELEASE_TIMESTAMP = "2026-12-31T00:00:00Z"
 
 
 def _fp(obj) -> str:
