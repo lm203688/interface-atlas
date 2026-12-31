@@ -132,3 +132,10 @@ def test_anatomy_sensitivity_direction():
     vals = [c["target_absorption_rel"] for c in r["cases"]]
     assert vals[0] < vals[-1]  # 0mm 脂肪 < 5mm 脂肪
     assert r["max_min_ratio"] > 1
+    # 深度分辨曲线族：单一 max/min 不是常数，必须随深度报
+    dr = r["depth_resolved"]
+    assert [d["depth_mm"] for d in dr] == [2.0, 4.0, 6.0, 8.0]
+    assert dr[0]["max_min_ratio"] < 5        # 浅层跨解剖比值小
+    assert dr[2]["max_min_ratio"] > 100      # 6mm 才出现 3069× 量级
+    assert "不是常数" in r["fragility_note"]
+    assert "target_definition" in r and r["target_definition"]["bin_width_mm"]
