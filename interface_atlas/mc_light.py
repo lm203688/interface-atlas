@@ -264,24 +264,65 @@ def validate_patterson_mu_eff(*, n_photons: int = 300_000, seed: int = 7) -> dic
 
 
 def anatomy_sensitivity() -> dict:
-    """演示「同一外部参数、不同解剖 → 靶区剂量差数倍」（PNAS 胸部孪生论点）。
+    """演示「同一外部参数、不同解剖 → 靶区剂量差数量级」（PNAS 胸部孪生论点）。
 
-    两层模型：皮肤 1mm + 脂肪层（0 / 2 / 5mm）+ 肌肉靶区@6mm，
-    相同表面辐照。脂肪低吸收形成「光通道」，靶区剂量应随脂肪厚度显著变化。
+    模型：皮肤 1mm + 脂肪层（0 / 2 / 5mm）+ 肌肉；相同表面辐照。脂肪低吸收形成
+    「光通道」，靶区剂量随脂肪厚度变化。
+
+    诚实修订（2026-12）：`max_min_ratio`（靶区@6mm）对 0mm 脂肪组只有 2.5e-7 的
+    近零分母，是**深度依赖**的放大数字，不是常数。故同时给出深度分辨曲线族
+    （`depth_resolved`，2/4/6/8 mm 处三组解剖的吸收值与比值）——引用时必须引曲线族
+    与适用域，不要只引单一 max/min。
     """
     out = []
+    profiles: dict[float, list[float]] = {}
     for fat_mm in (0.0, 2.0, 5.0):
         layers = [Layer(10.0, 90.0, 0.75, 0.1)]
         if fat_mm > 0:
             layers.append(Layer(1.0, 60.0, 0.9, fat_mm / 10.0))
         layers.append(Layer(8.0, 80.0, 0.85, 1.0))  # 肌肉剩余
         res = run_mc(tuple(layers), n_photons=100_000, seed=42, n_bins=60, max_depth_cm=1.0)
+        profiles[fat_mm] = [float(v) for v in res.depth_absorption]
         target_bin = min(59, int(0.6 / 1.0 * 60))
         out.append({"fat_thickness_mm": fat_mm,
                     "target_absorption_rel": round(res.depth_absorption[target_bin], 9),
                     "Rd": round(res.reflectance, 4), "Tt": round(res.transmittance, 4)})
     vals = [c["target_absorption_rel"] for c in out if c["target_absorption_rel"] > 0]
     ratio = round(max(vals) / min(vals), 3) if len(vals) >= 2 else None
-    return {"cases": out, "max_min_ratio": ratio,
-            "note": "同一表面参数、靶区@6mm；脂肪层厚度改变导致靶区剂量差异（PNAS 数字孪生论点）",
-            "interpretation": "脂肪相对透明形成光通道；解剖差异可让同参数靶区剂量差若干倍——这正是'设备参数≠靶区剂量'的定量证据"}
+
+    # 深度分辨曲线族：同一组解剖，在不同靶区深度下的吸收与跨解剖比值
+    depths_mm = (2.0, 4.0, 6.0, 8.0)
+    depth_resolved = []
+    for d_mm in depths_mm:
+        b = min(59, int((d_mm / 10.0) / 1.0 * 60))
+        by_fat = {f"{fat:g}mm": round(profiles[fat][b], 12) for fat in (0.0, 2.0, 5.0)}
+        vv = [profiles[fat][b] for fat in (0.0, 2.0, 5.0) if profiles[fat][b] > 0]
+        depth_resolved.append({
+            "depth_mm": d_mm,
+            "bin_index": b,
+            "absorption_by_fat": by_fat,
+            "max_min_ratio": round(max(vv) / min(vv), 3) if len(vv) >= 2 else None,
+        })
+    return {
+        "cases": out,
+        "max_min_ratio": ratio,
+        "max_min_ratio_at": "target_depth=6mm; 0mm-fat case absorption=2.5e-7 (near-zero denominator)",
+        "target_definition": {
+            "depth_mm": 6.0, "bin_index": 36, "bin_width_mm": round(1000.0 / 60.0, 3),
+            "max_depth_cm": 1.0, "n_bins": 60,
+            "layers": "皮肤1mm + 脂肪(0/2/5mm) + 肌肉；靶区位于肌肉 @6mm",
+            "boundary": "1D 半无限平板，简化 MC（无 Fresnel/Henderson 边界校正）",
+        },
+        "depth_resolved": depth_resolved,
+        "fragility_note": (
+            "max_min_ratio=3069 是靶区@6mm、0mm 脂肪组吸收 2.5e-7（近零分母）下的比值，不是常数。"
+            "同一组解剖的跨解剖比值随靶区深度强烈变化：2mm≈1.1×、4mm≈31×、6mm≈3069×、8mm≈4600×；"
+            "深度越深分母越接近噪声底，比值越不稳。引用请用 depth_resolved 曲线族与适用域，"
+            "不要只用单一 max/min。"
+        ),
+        "note": "同一表面参数、靶区@6mm；脂肪层厚度改变导致靶区剂量差异（PNAS 数字孪生论点）",
+        "interpretation": (
+            "脂肪相对透明形成光通道：相同外部参数下，不同解剖的靶区剂量可跨数量级——"
+            "但具体倍数依赖靶区深度、分层与 bin 定义，必须报深度分辨曲线族与适用域。"
+        ),
+    }
