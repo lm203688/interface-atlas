@@ -855,7 +855,7 @@ def build_parser() -> argparse.ArgumentParser:
     mb.add_argument("--photons", default="200000", help="光子数，默认 200000")
     mb.set_defaults(func=_mcbench)
 
-    cb = sub.add_parser("calibrate", help="L2 中阶：split conformal 剂量区间（有限样本覆盖保证）")
+    cb = sub.add_parser("calibrate", help="L2 中阶：split conformal 剂量区间（名义覆盖 + 实测/Wilson CI）")
     cb.add_argument("--preset", help="组织预设，如 muscle_nir / skin_nir")
     cb.add_argument("--mu-a", dest="mu_a", help="吸收系数 /cm（与 --mu-sp 一起用）")
     cb.add_argument("--mu-sp", dest="mu_sp", help="约化散射系数 /cm")
