@@ -1,4 +1,10 @@
-"""L2 中阶：把 P1 代理点估计升级为带覆盖保证的剂量区间（split conformal）.
+"""L2 中阶：把 P1 代理点估计升级为带覆盖率证据的剂量区间（split conformal）.
+
+覆盖口径（2026-12 修订）:
+    名义目标 1-α 是 split conformal 在 exchangeable 假设下的有限样本边缘保证；
+    **它不等于「每个有限 test 集都精确达标」**。实测覆盖率必须与 n、Wilson 95% CI
+    一起报告（见 coverage_detail_by_alpha）。当前 test n=24，CI 很宽，只能说明
+    「与名义一致」，不足以确认保证。对外引用不得只写 >= 1-alpha。
 
 为什么不是「拟合误差曲面」：
     实测（见 data/calibration_report.json）显示 P1 扩散解相对独立 MC 的 μeff 比
@@ -10,8 +16,10 @@
 方法（split conformal prediction，无分布假设）:
     1. fit 子集：估全局乘性偏差 b = median(r)（对数空间对称化）。
     2. calib 子集：score_i = |ln(r_i / b)|，取分位数 q_{1-α} = s_(ceil((n+1)(1-α)))。
-       理论保证：对 exchangeable 的 (fit, calib, test) 样本，
+       名义保证：对 exchangeable 的 (fit, calib, test) 样本，
        P( r_new ∈ [b·e^-q, b·e^q] ) >= 1-α（有限样本，不依赖 r 的分布）。
+       这是对校准分布整体的边缘目标，不是有限 test 集的精确达标承诺——
+       实测覆盖率与 Wilson CI 见 data/calibration_report.json。
     3. test 子集：独立实测覆盖率，验证保证成立（可证伪）。
     三段参数点、MC seed 全部分离，杜绝数据泄漏。
 
@@ -129,6 +137,54 @@ def _coverage(ratios: list[float], b: float, q: float) -> float:
     return float(np.mean([abs(math.log(r / b)) <= q for r in ratios]))
 
 
+def wilson_ci(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
+    """二项比例的 Wilson score 95% 置信区间（小样本、接近 0/1 时比正态近似稳）."""
+    if n <= 0:
+        return (float("nan"), float("nan"))
+    p = k / n
+    denom = 1.0 + z * z / n
+    center = (p + z * z / (2.0 * n)) / denom
+    half = z * math.sqrt((p * (1.0 - p) + z * z / (4.0 * n)) / n) / denom
+    return (max(0.0, center - half), min(1.0, center + half))
+
+
+def interval_score(signed_log_scores: list[float], q: float, alpha: float) -> float:
+    """Winkler 区间分数（对数残差空间，越低越好）。
+
+    区间是 [-q, +q]；IS = (u-l) + (2/alpha)*max(l-y,0) + (2/alpha)*max(y-u,0)。
+    对 |y| 即：2q + (2/alpha)*max(|y|-q, 0)。它同时惩罚过宽（宽度）与未覆盖（越界）。
+    """
+    if not signed_log_scores or not math.isfinite(q):
+        return float("nan")
+    n = len(signed_log_scores)
+    excess = sum(max(abs(y) - q, 0.0) for y in signed_log_scores)
+    return 2.0 * q + (2.0 / alpha) * excess / n
+
+
+def coverage_detail(ratios: list[float], b: float, q_by_alpha: dict[str, float]) -> dict:
+    """逐 α 的覆盖证据：名义 / 实测 / k,n / Wilson CI / 区间分数 / 区间宽度。"""
+    n = len(ratios)
+    signed = [math.log(r / b) for r in ratios]
+    out: dict[str, dict] = {}
+    for a_key, q in q_by_alpha.items():
+        a = float(a_key)
+        nominal = 1.0 - a
+        k = int(sum(abs(y) <= q for y in signed)) if math.isfinite(q) else 0
+        lo, hi = wilson_ci(k, n)
+        out[a_key] = {
+            "nominal": round(nominal, 4),
+            "measured": round(k / n, 4) if n else None,
+            "k": k,
+            "n": n,
+            "wilson_ci_95": [round(lo, 4), round(hi, 4)],
+            "nominal_in_ci": bool(lo <= nominal <= hi),
+            "mean_interval_score_log": round(interval_score(signed, q, a), 4),
+            "interval_halfwidth_log": round(q, 6),
+            "ratio_interval_width": round(b * (math.exp(q) - math.exp(-q)), 6),
+        }
+    return out
+
+
 # ---------------------------------------------------------------------------
 # 报告构建（一次性，较慢；结果固化到 data/calibration_report.json）
 # ---------------------------------------------------------------------------
@@ -151,7 +207,7 @@ class CalibrationReport:
 
     def as_dict(self) -> dict:
         return {
-            "version": "1.0",
+            "version": "1.1",
             "method": "split conformal (fit/calib/test), finite-sample marginal coverage",
             "bias_b": round(self.bias, 6),
             "bias_interpretation": (
@@ -160,6 +216,15 @@ class CalibrationReport:
             ),
             "q_by_alpha": {k: round(v, 6) for k, v in self.q_by_alpha.items()},
             "coverage_by_alpha": self.coverage_by_alpha,
+            "coverage_detail_by_alpha": coverage_detail(
+                list(self.r_test), self.bias, self.q_by_alpha),
+            "coverage_interpretation": (
+                "nominal = 1-alpha（split conformal 在交换性成立时的有限样本边缘覆盖目标）；"
+                "measured = 独立 test 集实测覆盖率；wilson_ci_95 = 二项 Wilson 95% 置信区间；"
+                "mean_interval_score_log = Winkler 区间分数（对数残差空间，越低越好，同时惩罚过宽与越界）。"
+                "当前 test 样本量小（见 n）→ Wilson CI 宽：名义值落在 CI 内只是一致、不足以确认保证。"
+                "引用时必须同时给出 nominal / measured / n / CI，不得只写 >= 1-alpha。"
+            ),
             "falsification": self.falsification,
             "sample_sizes": {"fit": self.n_fit, "calib": self.n_calib,
                              "test": self.n_test, "photons_each": self.n_photons},
@@ -271,7 +336,7 @@ def calibrated_interval(
     report: dict | None = None,
     max_depth_cm: float | None = None,
 ) -> dict:
-    """P1 点估计 + (1-α) 覆盖的 μeff 与靶区剂量区间。
+    """P1 点估计 + 名义 (1-α) 覆盖目标的 μeff 与靶区剂量区间（附实测覆盖率/n/Wilson CI）。
 
     剂量区间通过「光学参数同尺度缩放 → μeff 齐次缩放」精确得到，保持 a'、g 不变。
     """
@@ -301,10 +366,30 @@ def calibrated_interval(
     p1_raw = _target_fluence(1.0)
     # r 大 ⇒ 衰减快 ⇒ 深部剂量小：剂量下界用 r_hi，上界用 r_lo
     dose_lo, dose_hi = _target_fluence(r_hi), _target_fluence(r_lo)
+    detail = (rep.get("coverage_detail_by_alpha") or {}).get(key) or {}
+    n_test = detail.get("n") or (rep.get("sample_sizes") or {}).get("test")
+    measured = rep["coverage_by_alpha"].get(key)
+    ci = detail.get("wilson_ci_95")
+    if ci is None and measured is not None and n_test:
+        k = int(round(measured * n_test))
+        lo, hi = wilson_ci(k, n_test)
+        ci = [round(lo, 4), round(hi, 4)]
+    nominal_in_ci = bool(ci is not None and ci[0] <= (1.0 - alpha) <= ci[1])
+    if nominal_in_ci:
+        consistency = "名义值落在实测 Wilson 95% CI 内（一致，但小样本不足以确认保证）"
+    else:
+        consistency = "名义值不在实测 Wilson 95% CI 内，提示偏离，需扩大样本复核"
+    ci_text = f"，Wilson 95% CI [{ci[0]:.1%}, {ci[1]:.1%}]" if ci else ""
+    measured_text = f"{measured:.1%}" if measured is not None else "不可用"
     return {
         "alpha": alpha,
         "coverage_target": round(1.0 - alpha, 4),
-        "coverage_measured_test": rep["coverage_by_alpha"].get(key),
+        "coverage_measured_test": measured,
+        "coverage_n_test": n_test,
+        "coverage_wilson_ci_95": ci,
+        "coverage_nominal_in_ci": nominal_in_ci,
+        "mean_interval_score_log": detail.get("mean_interval_score_log"),
+        "ratio_interval_width": detail.get("ratio_interval_width"),
         "bias_b": b,
         "mu_eff_p1_per_cm": round(mu_p1, 6),
         "mu_eff_interval_per_cm": [round(r_lo * mu_p1, 6), round(r_hi * mu_p1, 6)],
@@ -317,9 +402,11 @@ def calibrated_interval(
         "geometry": geometry,
         "in_domain": in_domain(tissue),
         "coverage_statement": (
-            f"若组织参数在扩散适用域内且与校准样本 exchangeable，"
-            f"真实 μeff 落入所示区间的概率 >= {1-alpha:.0%}（split conformal 有限样本保证）。"
+            f"split conformal 的名义覆盖目标 >= {1-alpha:.0%}"
+            "（交换性成立时对校准分布边缘覆盖的有限样本保证）；"
+            f"独立 test 实测 {measured_text}（n={n_test}）{ci_text}；{consistency}。"
             "剂量区间由 μeff 区间经光学参数同尺度缩放精确传播，非直接对剂量做 conformal。"
+            "适用前提：参数在扩散适用域内且与校准样本 exchangeable；域外不声明覆盖。"
         ),
         "disclaimer": "科研降阶模型，非临床处方；域外不适用覆盖保证，见 in_domain 与 WARN",
     }
@@ -350,11 +437,16 @@ def _fmt(x: float) -> str:
 def render(interval: dict) -> str:
     lo, hi = interval["target_fluence_interval"]
     mlo, mhi = interval["mu_eff_interval_per_cm"]
+    measured = interval.get("coverage_measured_test")
+    ci = interval.get("coverage_wilson_ci_95")
+    cov_line = f"- 覆盖率：名义目标 ≥ {interval['coverage_target']:.0%}；独立 test 实测 "
+    cov_line += f"{measured:.0%}" if measured is not None else "不可用"
+    if ci:
+        cov_line += f"（n={interval.get('coverage_n_test')}，Wilson 95% CI [{ci[0]:.0%}, {ci[1]:.0%}]）"
     lines = [
         "## L2 校准剂量区间（split conformal）",
         "",
-        f"- 置信水平：覆盖率目标 ≥ {interval['coverage_target']:.0%}"
-        f"（独立 test 实测 {interval['coverage_measured_test']:.0%}）",
+        cov_line,
         f"- 全局偏差因子 b = {interval['bias_b']:.4f}（>1 ⇒ P1 高估深部剂量）",
         f"- μeff：P1 {interval['mu_eff_p1_per_cm']:.4f} /cm "
         f"→ 区间 [{mlo:.4f}, {mhi:.4f}] /cm",
