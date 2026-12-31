@@ -1,5 +1,5 @@
 {
-  "version": "1.0",
+  "version": "1.1",
   "method": "split conformal (fit/calib/test), finite-sample marginal coverage",
   "bias_b": 1.145609,
   "bias_interpretation": "mu_eff_MC = b * mu_eff_P1；b>1 表示 P1 低估衰减、高估深部剂量，真实靶区剂量比 P1 点估计更低",
@@ -13,6 +13,51 @@
     "0.1": 0.8333333333333334,
     "0.05": 0.9166666666666666
   },
+  "coverage_detail_by_alpha": {
+    "0.2": {
+      "nominal": 0.8,
+      "measured": 0.6667,
+      "k": 16,
+      "n": 24,
+      "wilson_ci_95": [
+        0.4671,
+        0.8203
+      ],
+      "nominal_in_ci": true,
+      "mean_interval_score_log": 0.0445,
+      "interval_halfwidth_log": 0.012121,
+      "ratio_interval_width": 0.027773
+    },
+    "0.1": {
+      "nominal": 0.9,
+      "measured": 0.8333,
+      "k": 20,
+      "n": 24,
+      "wilson_ci_95": [
+        0.6415,
+        0.9332
+      ],
+      "nominal_in_ci": true,
+      "mean_interval_score_log": 0.0511,
+      "interval_halfwidth_log": 0.017272,
+      "ratio_interval_width": 0.039576
+    },
+    "0.05": {
+      "nominal": 0.95,
+      "measured": 0.9167,
+      "k": 22,
+      "n": 24,
+      "wilson_ci_95": [
+        0.7415,
+        0.9768
+      ],
+      "nominal_in_ci": true,
+      "mean_interval_score_log": 0.0552,
+      "interval_halfwidth_log": 0.02394,
+      "ratio_interval_width": 0.054857
+    }
+  },
+  "coverage_interpretation": "nominal = 1-alpha（split conformal 在交换性成立时的有限样本边缘覆盖目标）；measured = 独立 test 集实测覆盖率；wilson_ci_95 = 二项 Wilson 95% 置信区间；mean_interval_score_log = Winkler 区间分数（对数残差空间，越低越好，同时惩罚过宽与越界）。当前 test 样本量小（见 n）→ Wilson CI 宽：名义值落在 CI 内只是一致、不足以确认保证。引用时必须同时给出 nominal / measured / n / CI，不得只写 >= 1-alpha。",
   "falsification": {
     "alpha": 0.1,
     "coverage_full_interval": 0.8333,
