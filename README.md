@@ -17,7 +17,7 @@
 | `l1_clauses` | 外部怎么逐条引用这份规范 | 由 `dosimetry.DOSE_SPEC` 确定性编译 + 真实证据库出处 | **48 条文 + 5 规则**，稳定 ID + `schema/l1_clauses_v1.json` + `CITING_L1.md` |
 | `light_field` | 设备/组织参数 → 靶区真实剂量场（光模态） | P1 扩散近似 + Farrell 1992 偶极子 + 外推边界 | 深度分辨光通量/吸收场、闭式逆设计、可微接口、适用性告警 |
 | `mc_light` | 独立金标准校验剂量场、量化代理误差 | 1D 多层 Monte Carlo（numpy 向量化） | Prahl 基准验证、P1 代理误差测量、解剖敏感性实验 |
-| `calibration` | 剂量点估计的偏差校正 + 可信区间 | split conformal prediction（三段分离，有限样本覆盖保证） | 去偏点估计、(1−α) 覆盖区间、可证伪的覆盖率/反证报告 |
+| `calibration` | 剂量点估计的偏差校正 + 可信区间 | split conformal prediction（三段分离；名义覆盖 1−α + 实测覆盖与 Wilson CI） | 去偏点估计、(1−α) 名义目标区间、实测覆盖率/n/CI/区间分数、反证报告 |
 | `ultrasound_field` | 换能器参数 + 颅骨衰减 → 靶区声压剂量（超声模态） | 线性声学降阶代理（聚焦增益 + 分层衰减 + p²/2ρc） | 焦点峰值声压、Isppa、MI、温升粗估、硬阈值核对、闭式逆设计 |
 | `us_validation` | 超声剂量场的独立校验（不同实现路径） | 数值 RS 求积 vs 解析闭式 + 量级/线性/阈值同源 | 可证伪验证报告、代理误差如实标注（聚焦增益无闭式→surrogate） |
 | `electric_field` | 电流 + 电极 → 靶区电场剂量（电模态） | 四层同心球准静态球谐解析解（Rush-Driscoll 基准） | 靶区 E(V/m)、闭式逆设计、实践窗口 advisory 标注（非监管硬线） |
@@ -37,7 +37,7 @@
 >
 > **v0.5 L2 落地**：L1 把「T1+T2 齐缺 T3」判为 `reproducible_with_model`——`light_field` 就是这个可计算的 model。承接「设备参数 ≠ 靶区剂量」这一核心难题，用独立 MC（`mc_light`）作金标准、P1 扩散解作可微代理，误差如实量化。详见 [`L2_VALIDATION.md`](L2_VALIDATION.md)。
 >
-> **v0.6 L2 中阶——从点估计到可信区间**：实测发现 P1 相对 MC 的偏差 `r≈1.15` 是稳定的系统偏差（随机噪声仅 ~2%，无参数曲面可拟合），故用 split conformal 给剂量预测配**有限样本有效的覆盖区间**：真实 μeff 以 ≥1−α 概率落入区间。这是领域里少见的「剂量报告带置信度」。详见 [`CALIBRATION.md`](CALIBRATION.md)。
+> **v0.6 L2 中阶——从点估计到可信区间**：实测发现 P1 相对 MC 的偏差 `r≈1.15` 是稳定的系统偏差（随机噪声仅 ~2%，无参数曲面可拟合），故用 split conformal 给剂量预测配区间。**名义**覆盖目标 1−α（交换性成立时的有限样本边缘保证）；独立 test n=24 实测 0.667/0.833/0.917（对应 α=0.20/0.10/0.05），Wilson 95% CI 宽，只说明「与名义一致」，不足以确认保证。详见 [`CALIBRATION.md`](CALIBRATION.md)。
 >
 > **v0.7 L2 扩到超声/tFUS**：把光模态范式迁移到超声——换能器几何 + 颅骨衰减 → 靶区声压/MI/Isppa/温升，MI≤1.9 与温升≤2°C 阈值和 `paramcheck` 单一真源。焦点声压随颅骨厚度 2→8mm 变化 2.37×，定量复现「设备参数 ≠ 靶区剂量」。独立验证用数值 RS 求积交叉核对、把无独立闭式的聚焦增益如实标为 surrogate。详见 [`L2_ULTRASOUND.md`](L2_ULTRASOUND.md)。
 >
@@ -94,7 +94,7 @@ python -m interface_atlas.cli dosefield --preset skin_nir --target-depth 0.3
 python -m interface_atlas.cli dosefield --preset muscle_nir --target-depth 1.0 --inverse 0.01
 python -m interface_atlas.cli mcbench --which all --photons 200000   # 独立验证三件套
 
-# L2 中阶：带覆盖保证的校准剂量区间（v0.6）
+# L2 中阶：带覆盖率证据的校准剂量区间（v0.6）
 python -m interface_atlas.cli calibrate --preset muscle_nir --target-depth 1.0 --alpha 0.10
 python -m interface_atlas.cli calibrate --mu-a 1.5 --mu-sp 75 --target-depth 0.5 --as-json
 
