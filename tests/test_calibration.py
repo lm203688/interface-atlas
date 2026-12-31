@@ -133,3 +133,44 @@ def test_render(report):
     text = cal.render(r)
     assert "split conformal" in text
     assert "覆盖" in text
+
+
+# --- 2026-12 诚实性修订：覆盖证据（Wilson CI / 区间分数 / 不越界承诺） ---------
+
+def test_wilson_ci_bounds_and_small_sample_width():
+    lo, hi = cal.wilson_ci(20, 24)
+    assert 0.0 <= lo < 20 / 24 < hi <= 1.0
+    assert hi - lo > 0.2, "小样本 CI 必须如实宽，不许写窄"
+    assert cal.wilson_ci(0, 10)[0] == 0.0
+    assert cal.wilson_ci(10, 10)[1] == 1.0
+    assert math.isnan(cal.wilson_ci(0, 0)[0])
+
+
+def test_interval_score_penalizes_width_and_misses():
+    assert cal.interval_score([0.0, 0.005], 0.01, 0.1) == pytest.approx(0.02)
+    assert cal.interval_score([0.05], 0.01, 0.1) > 0.02
+    assert cal.interval_score([0.05], 0.01, 0.05) > cal.interval_score([0.05], 0.01, 0.2)
+
+
+def test_report_has_coverage_detail(report):
+    d = report["coverage_detail_by_alpha"]
+    assert set(d) == {"0.2", "0.1", "0.05"}
+    for a in ("0.2", "0.1", "0.05"):
+        item = d[a]
+        for k in ("nominal", "measured", "k", "n", "wilson_ci_95", "nominal_in_ci",
+                  "mean_interval_score_log", "ratio_interval_width"):
+            assert k in item, k
+        assert item["n"] == report["sample_sizes"]["test"]
+        assert item["measured"] == pytest.approx(report["coverage_by_alpha"][a], abs=1e-4)
+        assert item["k"] == int(round(item["measured"] * item["n"]))
+
+
+def test_coverage_statement_does_not_overclaim(report):
+    t = TISSUE_PRESETS["muscle_nir"]
+    r = cal.calibrated_interval(t, target_depth_cm=0.5, alpha=0.10, report=report)
+    st = r["coverage_statement"]
+    assert "名义" in st and "Wilson" in st and "不足以确认" in st
+    assert r["coverage_n_test"] == report["sample_sizes"]["test"]
+    assert r["coverage_wilson_ci_95"] is not None
+    assert "概率 >= 90%" not in st       # 旧的无条件承诺必须消失
+    assert "概率 ≥ 90%" not in st
