@@ -172,7 +172,7 @@
   ],
   "metadata": {
     "component": {
-      "bom-ref": "pkg:pypi/interface-atlas@2.1.0",
+      "bom-ref": "pkg:pypi/interface-atlas@2.2.0",
       "description": "物理干预的可信度基础设施：剂量报告规范 + 三模态剂量场 + VNS/ECAP + 可验证 Dose Card",
       "name": "interface-atlas",
       "properties": [
@@ -186,7 +186,7 @@
         }
       ],
       "type": "application",
-      "version": "2.1.0"
+      "version": "2.2.0"
     },
     "timestamp": "2026-11-20T00:00:00Z",
     "tools": [
@@ -197,7 +197,7 @@
       }
     ]
   },
-  "serialNumber": "urn:uuid:8165e612-17b7-e70a-1c51-6554e988ba89",
+  "serialNumber": "urn:uuid:ebfee28c-41ce-fa06-c94f-b149120e830a",
   "specVersion": "1.5",
   "version": 1
 }
