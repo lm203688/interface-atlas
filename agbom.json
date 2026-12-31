@@ -6,7 +6,7 @@
     "name": "interface-atlas",
     "networkEgress": false,
     "transport": "stdio（newline-delimited JSON-RPC）",
-    "version": "2.1.0"
+    "version": "2.2.0"
   },
   "dataSources": [
     {
@@ -22,7 +22,7 @@
   "format": "AgBOM-lite",
   "formatVersion": "0.1",
   "metadata": {
-    "timestamp": "2026-12-16T00:00:00Z",
+    "timestamp": "2026-12-31T00:00:00Z",
     "tools": [
       {
         "name": "generate_agbom.py",
@@ -37,7 +37,7 @@
     "boundary-declared：每个工具描述含能力边界声明",
     "response-meta：每次响应带版本 + 证据指纹 + 边界声明（EU AI Act Art.50 映射）"
   ],
-  "serialNumber": "urn:uuid:1fae2e5b-1143-7b50-6b82-fbf5dd54bbf4",
+  "serialNumber": "urn:uuid:10c14964-8e37-c7ae-8509-5714c9b1e53b",
   "spec": {
     "purpose": "Agent 级物料清单：工具定义指纹 + 数据源指纹 + 部署策略声明",
     "references": [
